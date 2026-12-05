@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Setup</title>
+<style>
+:root{--vm:#1f4e79;--vm2:#12304d;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:16px}
+header .row{max-width:820px;margin:0 auto;display:flex;align-items:center;gap:12px}
+header img{height:44px;background:#fff;border-radius:8px;padding:5px 7px}
+header h1{margin:0;font-size:19px}
+.wrap{max-width:820px;margin:0 auto;padding:18px 14px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+button{background:var(--vm);color:#fff;border:none;border-radius:10px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+.ok{color:#15803d;font-weight:700}.bad{color:#b91c1c;font-weight:700}.mut{color:var(--mut)}
+pre{white-space:pre-wrap;font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:320px;overflow:auto}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+</head>
+<body>
+<header><div class="row"><img src="/logo.png" alt=""><div><h1>Portal Setup</h1><div id="who" style="font-size:12px;opacity:.9"></div></div></div></header>
+<div class="wrap">
+  <div class="card">
+    <b>What this does</b>
+    <p class="mut" style="margin:6px 0 0">Creates every SharePoint list the portal uses, with the exact column names the pages expect, in the site set in <code>config.js</code>. Lists or columns that already exist are left alone, so it is safe to run again. Owners only.</p>
+  </div>
+  <div class="card" id="status"><span class="mut">Signing in…</span></div>
+  <div class="card"><table id="tbl"><tr><th>List</th><th>Columns</th><th>Status</th></tr></table>
+    <p style="margin:14px 0 0"><button id="go" disabled>Create lists</button></p></div>
+  <div class="card"><b>Log</b><pre id="log"></pre></div>
+</div>
+<script>
+/* T = single line text, M = multi line, N = number, B = yes/no, Do = date only, Dt = date+time, C… = choice.
+   A * after the type indexes the column (needed for the filters the pages run). */
+var SCHEMA = {
+ employees:["EmployeeNumber~T","EmployeeName~T","Active~T","OfficeStaff~CYes/No","Foreman~CYes/No","LoginEmail~T*","ShopAccess~CYes/No","Admin~CYes/No","PM~CYes/No","Owner~CYes/No","ServiceTech~CYes/No","Trade~CCarpenter/Laborer/Concrete/Operator/Superintendent/Office/Other"],
+ jobs:["JobNo~T","JobName~T","Active~T","StartDate~Do","FinishDate~Do","DattoLink~T","PMName~T","GC~T","Address~T","Archive~CYes/No","LookAheadRequired~T","CertifiedPayroll~CYes/No","PerDiem~CYes/No"],
+ jobtasks:["JobNo~T*","JobName~T","PhaseCode~T","PhaseDesc~T","LineNum~T","LineDesc~T","BudgetHours~N","Active~T","PercentComplete~N","AdjustHours~N"],
+ timecards:["WorkDate~Dt*","WorkDateText~T","EmployeeNumber~T","EmployeeName~T","PayType~T","JobNo~T","JobName~T","PhaseCode~T","LineNum~T","Hours~N","Foreman~T","ForemanEmail~T*","BatchId~T","SubmittedAt~T","Overtime~B"],
+ dailylogs:["LogDate~Do*","Project~T","SubmittedBy~T","ForemanSuper~T","Weather~T","Temperature~T","WeatherImpactedWork~T","WeatherImpactDetail~M","CrewOnSite~M","TotalWorkers~N","RegularManHours~N","OvertimeManHours~N","LaborNotes~M","ActivityStatus~T","WorkPerformed~M","AreasLocations~T","Quantities~T","Equipment~M","DeliveriesReceived~M","ShortagesBackorders~T","Subcontractors~T","VisitorsInspectors~T","ToolboxTalkHeld~T","SafetyTopic~T","IncidentsNearMisses~M","SafetyNotes~T","InspectionsTests~M","QualityIssuesRework~M","ChallengeStatus~T","ChallengesDelays~M","DelayCause~T","DirectedOutOfScope~T","LookAheadStatus~T","NextDayPlan~M","Photos~T","AdditionalNotes~M","Certified~T","Signature~T","SubmittedAt~T","LoginEmail~T*","EscalatedTo~T","LogText~M","LateSubmission~T","Craft~T","PhotoPaths~M","ReportHTML~M"],
+ drafts:["LoginEmail~T*","FormKey~T","Page~T","Label~T","SavedAt~N","Device~T","DraftJSON~M"]
+};
+var SCOPE="https://graph.microsoft.com/Sites.Manage.All", G="https://graph.microsoft.com/v1.0/";
+var msalInstance=new msal.PublicClientApplication({auth:{clientId:APP.clientId,authority:"https://login.microsoftonline.com/"+APP.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
+var TOK="", SITE_ID="";
+function E(i){return document.getElementById(i);}
+function log(s){ E("log").textContent+=s+"\n"; }
+function col(spec){
+  var p=spec.split("~"), name=p[0], t=p[1], idx=/\*$/.test(t); t=t.replace(/\*$/,"");
+  var c={name:name, displayName:name};
+  if(t==="T") c.text={};
+  else if(t==="M") c.text={allowMultipleLines:true,linesForEditing:6};
+  else if(t==="N") c.number={};
+  else if(t==="B") c.boolean={};
+  else if(t==="Do") c.dateTime={format:"dateOnly"};
+  else if(t==="Dt") c.dateTime={format:"dateTime"};
+  else if(t[0]==="C") c.choice={allowTextEntry:false,displayAs:"dropDownMenu",choices:t.slice(1).split("/")};
+  if(idx) c.indexed=true;
+  return c;
+}
+async function g(method,path,body){
+  var r=await fetch(G+path,{method:method,headers:{Authorization:"Bearer "+TOK,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  var j=r.status===204?{}:await r.json().catch(function(){return {};});
+  if(!r.ok){ var e=new Error((j.error&&j.error.message)||("HTTP "+r.status)); e.status=r.status; throw e; }
+  return j;
+}
+function row(k){ var id="r_"+k; if(!E(id)){ var tr=document.createElement("tr"); tr.id=id; tr.innerHTML='<td>'+APP.lists[k]+'</td><td>'+SCHEMA[k].length+'</td><td class="mut">waiting</td>'; E("tbl").appendChild(tr); } return E(id).lastChild; }
+async function makeList(k){
+  var title=APP.lists[k], cell=row(k), existing=null;
+  try{ existing=await g("GET","sites/"+SITE_ID+"/lists/"+encodeURIComponent(title)+"?$expand=columns($select=name)"); }catch(e){ if(e.status!==404) throw e; }
+  if(!existing){
+    cell.textContent="creating…";
+    var made=await g("POST","sites/"+SITE_ID+"/lists",{displayName:title,list:{template:"genericList"},columns:SCHEMA[k].map(col)});
+    log("Created list: "+title+" ("+made.id+")"); cell.textContent="created"; cell.className="ok"; return;
+  }
+  var have={}; (existing.columns||[]).forEach(function(c){ have[c.name]=1; });
+  var missing=SCHEMA[k].filter(function(s){ return !have[s.split("~")[0]]; });
+  for(var i=0;i<missing.length;i++){ await g("POST","sites/"+SITE_ID+"/lists/"+existing.id+"/columns",col(missing[i])); log("  added column "+title+"."+missing[i].split("~")[0]); }
+  cell.textContent=missing.length?("existed, added "+missing.length+" column(s)"):"already set up"; cell.className="ok";
+}
+async function run(){
+  E("go").disabled=true; log("Site: "+SITE_ID);
+  for(var k in SCHEMA){ try{ await makeList(k); }catch(e){ row(k).textContent="error: "+e.message; row(k).className="bad"; log("ERROR "+APP.lists[k]+": "+e.message); } }
+  log("Done. Next: turn on item-level security for "+APP.lists.drafts+" (List settings → Advanced settings → Read access: only their own; Create and Edit access: only their own).");
+}
+async function start(){
+  try{ await msalInstance.handleRedirectPromise(); }catch(e){}
+  var acct=msalInstance.getAllAccounts().filter(function(a){return APP.emailRe.test(a.username||"");})[0]||msalInstance.getAllAccounts()[0];
+  if(!acct){ msalInstance.loginRedirect({scopes:[SCOPE]}); return; }
+  msalInstance.setActiveAccount(acct); E("who").textContent=acct.username;
+  if(APP.owners.map(function(x){return x.toLowerCase();}).indexOf(acct.username.toLowerCase())<0){ E("status").innerHTML='<span class="bad">Not authorized.</span> Setup is for owners. Signed in as '+acct.username+'.'; return; }
+  try{ TOK=(await msalInstance.acquireTokenSilent({scopes:[SCOPE],account:acct})).accessToken; }
+  catch(e){ msalInstance.acquireTokenRedirect({scopes:[SCOPE],account:acct}); return; }
+  try{ var s=await g("GET","sites/"+APP.site+"?$select=id,webUrl,displayName"); SITE_ID=s.id;
+    E("status").innerHTML='<span class="ok">Connected</span> to <b>'+s.displayName+'</b> &middot; <span class="mut">'+s.webUrl+'</span>'; }
+  catch(e){ E("status").innerHTML='<span class="bad">Could not open the SharePoint site</span> '+APP.site+': '+e.message+'<br><span class="mut">Check the site value in config.js.</span>'; return; }
+  for(var k in SCHEMA) row(k);
+  E("go").disabled=false; E("go").onclick=run;
+}
+start();
+</script>
+</body>
+</html>

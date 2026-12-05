@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Bassett Construction — Daily Timecard</title>
+<style>
+:root{--vm:#1f4e79;--vm2:#12304d;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--ok:#15803d;--okbg:#dcfce7;--warn:#b45309;--warnbg:#fef3c7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.3px}
+header .who{font-size:12px;opacity:.9;margin-top:2px}
+.wrap{max-width:760px;margin:0 auto;padding:14px 12px 120px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card h2{margin:0 0 10px;font-size:15px;font-weight:700;color:var(--vm2);display:flex;align-items:center;gap:8px}
+.card h2 .n{background:var(--vm);color:#fff;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:8px 0 4px}
+input[type=date],input[type=number],input[type=text],select{width:100%;padding:11px;font-size:16px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}
+select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+.search{margin-bottom:8px}
+.crewbox{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:9px}
+.crewrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #f1f2f4;font-size:15px}
+.crewrow:last-child{border-bottom:0}
+.crewrow input{width:20px;height:20px;flex:0 0 auto}
+.crewrow .num{color:var(--mut);font-size:12px;margin-left:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:#e8f0f8;color:var(--vm2);border:1px solid #f5c6c2;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.entry{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:#fafafa}
+.entry .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.entry .top b{font-size:13px;color:var(--vm2)}
+.paytabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.paytab{flex:1;min-width:70px;text-align:center;padding:9px 6px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600;background:#fff;cursor:pointer;color:var(--mut)}
+.paytab.on{background:var(--vm);color:#fff;border-color:var(--vm)}
+.otrow{display:flex;align-items:center;gap:10px;margin:10px 0 2px}
+.otrow .lbl{font-size:12px;font-weight:700;color:var(--mut)}
+.otseg{display:inline-flex;border:1.5px solid #9ca3af;border-radius:9px;overflow:hidden}
+.otseg button{border:none;border-left:1px solid #d1d5db;background:#f3f5f8;padding:9px 14px;font-size:13.5px;font-weight:800;color:var(--mut);cursor:pointer}
+.otseg button:first-child{border-left:none}
+.otseg button.on{background:#334155;color:#fff}.otseg button.on.ot{background:#b45309}
+.entry.isot{border-color:#f59e0b;background:#fffbeb}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.applybox{margin-top:8px}
+.applygrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.mini{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px}
+.mini input{width:16px;height:16px}
+.btn{display:block;width:100%;padding:13px;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer}
+.btn-primary{background:var(--vm);color:#fff}
+.btn-primary:disabled{opacity:.5}
+.btn-ghost{background:#fff;color:var(--vm);border:1.5px dashed var(--vm)}
+.btn-x{background:none;border:none;color:var(--mut);font-size:20px;line-height:1;cursor:pointer;padding:0 4px}
+.summary{font-size:13px}
+.summary table{width:100%;border-collapse:collapse}
+.summary td{padding:6px 4px;border-bottom:1px solid #f1f2f4}
+.summary td:last-child{text-align:right;font-weight:700}
+.summary .bad td:last-child{color:var(--vm)}
+.hint{font-size:12px;color:var(--mut);margin-top:4px}
+.foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px;z-index:40}
+.foot .inner{max-width:760px;margin:0 auto}
+.gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--vm),var(--vm2));display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center;padding:24px}
+.gate .box{max-width:340px}
+.gate h1{font-size:22px;margin:0 0 6px}
+.gate p{opacity:.9;font-size:14px;margin:0 0 20px}
+.gate button{background:#fff;color:var(--vm2);border:none;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
+.msg{padding:12px;border-radius:9px;font-size:14px;margin:10px 0;display:none}
+.msg.ok{background:var(--okbg);color:var(--ok);display:block}
+.msg.err{background:#fde8e8;color:#b91c1c;display:block}
+.load{text-align:center;color:var(--mut);padding:30px;font-size:14px}
+.req{color:var(--vm)}
+</style>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bassett">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+</head>
+<body>
+<div id="gate" class="gate"><div class="box">
+  <img src="/logo.png" alt="Bassett Construction" style="height:74px;width:auto;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
+  <h1>Bassett Construction</h1>
+  <p>Daily Timecard. Sign in with your Bassett Construction account to enter crew time.</p>
+  <button id="signin">Sign in with Microsoft</button>
+  <div id="gateMsg" style="margin-top:14px;font-size:13px;opacity:.9"></div>
+</div></div>
+
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="/logo.png" alt="Bassett Construction" style="height:38px;width:auto;background:#fff;border-radius:8px;padding:4px 6px;box-shadow:0 1px 3px rgba(0,0,0,.2);flex:0 0 auto">
+    <div>
+      <h1 style="margin:0">Daily Timecard</h1>
+      <div class="who" id="who"></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap" id="app" style="display:none">
+  <div id="loading" class="load">Loading crew and job task schedules…</div>
+
+  <div id="main" style="display:none">
+    <div class="card">
+      <h2><span class="n">1</span> Work date</h2>
+      <input type="date" id="workDate">
+      <div class="hint">Enter time for the day the crew worked (usually today).</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">2</span> Who worked today?</h2>
+      <input type="text" class="search" id="crewSearch" placeholder="Search name or number…">
+      <div class="crewbox" id="crewBox"></div>
+      <div class="chips" id="crewChips"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="n">3</span> Time entries</h2>
+      <div id="entries"></div>
+      <button class="btn btn-ghost" id="addEntry">+ Add time entry</button>
+      <div class="hint">Add a line for each job/phase/line the crew worked, then check who it applies to. Same job for 3 guys = one line, check all 3.</div>
+    </div>
+
+    <div class="card summary">
+      <h2><span class="n">4</span> Daily totals</h2>
+      <div id="summary"></div>
+    </div>
+
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<div class="foot" id="foot" style="display:none"><div class="inner">
+  <button class="btn btn-primary" id="submitBtn">Submit timecard</button>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/draft.js"></script>
+<script>
+/* ============ CONFIG ============ */
+var SITE_ID=APP.site;
+var LIST={emp:APP.list("employees"),jobtasks:APP.list("jobtasks"),tc:APP.list("timecards"),jobs:APP.list("jobs")};
+/* shop-fab phase codes — logging time to these prompts a shop-run reminder */
+var FAB_CODES={"1210":"Pre-assembly","1220":"Hangers","1230":"Duct","1240":"Welded steel","1250":"Fittings","1810":"Steel pipe","1820":"Copper","1830":"PVC","1840":"Cast iron","1850":"Aquatherm","1860":"Fixture fab"};
+var GRAPH="https://graph.microsoft.com/v1.0/sites/"+SITE_ID+"/lists/";
+var SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
+var PAYTYPES=["Regular","Sick","Vacation","Holiday"];
+
+/* ============ STATE ============ */
+var msalApp=new msal.PublicClientApplication(MSAL_CONFIG);
+var account=null, loginEmail="", loginName="";
+var REF={emp:[],jobs:[],map:{}};
+var crewSel={}; // empNo -> {num,name}
+var entries=[]; // {id,pay,ot,job,jobName,phase,line,hours,apply:{empNo:true}}
+var OT_COL=null;   /* Timecard Entries "Overtime" column (Yes/No or text) — OT toggle only shows once it exists */
+var eid=1;
+
+/* ============ AUTH ============ */
+function afterLogin(acct){
+  account=acct; msalApp.setActiveAccount(acct);
+  loginEmail=acct.username||""; loginName=acct.name||acct.username||"";
+  document.getElementById("gate").style.display="none";
+  document.getElementById("app").style.display="block";
+  document.getElementById("foot").style.display="block";
+  document.getElementById("who").textContent=loginName+" · "+new Date().toLocaleDateString();
+  loadRefData();
+}
+function loadOtCol(){ getToken().then(function(t){ return fetch(GRAPH+LIST.tc+"/columns?$select=name,boolean,text,readOnly",{headers:{Authorization:"Bearer "+t}}); }).then(function(r){return r.json();})
+  .then(function(j){ var c=(j.value||[]).filter(function(x){return x.name==="Overtime"&&!x.readOnly;})[0]; if(c){ OT_COL=c; if(typeof renderEntries==="function"&&document.getElementById("entries")) renderEntries(); } }).catch(function(){}); }
+async function getToken(){
+  try{var r=await msalApp.acquireTokenSilent({scopes:[SCOPE],account:account});return r.accessToken;}
+  catch(e){ msalApp.acquireTokenRedirect({scopes:[SCOPE]}); throw e; }
+}
+document.getElementById("signin").onclick=function(){ msalApp.loginRedirect({scopes:[SCOPE]}); };
+
+msalApp.handleRedirectPromise().then(function(resp){
+  var acct=resp&&resp.account?resp.account:(msalApp.getAllAccounts()[0]||null);
+  if(acct){afterLogin(acct);}
+}).catch(function(e){ document.getElementById("gateMsg").textContent="Sign-in error: "+e.message; });
+
+/* ============ LOAD REFERENCE DATA ============ */
+async function gGetAll(listId,fields){
+  var token=await getToken();
+  var url=GRAPH+listId+"/items?$expand=fields($select="+fields.join(",")+")&$top=999";
+  var out=[];
+  while(url){
+    var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(r=>r.json());
+    if(j.error) throw new Error(j.error.message);
+    (j.value||[]).forEach(function(it){ out.push(it.fields); });
+    url=j["@odata.nextLink"]||null;
+  }
+  return out;
+}
+function activeOnly(a){ return a.filter(function(x){ return (x.Active||"Yes").toLowerCase()!=="no"; }); }
+function buildMap(jt){
+  var map={}, jobs=[];
+  jt.forEach(function(r){
+    var j=r.JobNo; if(!j) return;
+    if(!map[j]){ map[j]={name:r.JobName||j, phases:{}, phaseList:[]}; jobs.push({JobNo:j,JobName:r.JobName||j}); }
+    var p=r.PhaseCode; if(!p) return;
+    if(!map[j].phases[p]){ map[j].phases[p]={desc:r.PhaseDesc||"", lines:[]}; map[j].phaseList.push(p); }
+    if(r.LineNum && String(r.LineNum).trim()!==""){ map[j].phases[p].lines.push({line:r.LineNum, ldesc:r.LineDesc||""}); }
+  });
+  jobs.sort(function(a,b){return String(a.JobName||"").toLowerCase().localeCompare(String(b.JobName||"").toLowerCase())||String(a.JobNo).localeCompare(String(b.JobNo));});
+  /* Universal shop-fab codes — always selectable on any job. Their line options come from
+     the job's real rollup-target code (12xx -> 1211 lines, 18xx -> 1800 lines), so the line
+     entered is already valid for payroll. Not injected if the job already has that code. */
+  var SHOP_SM=[["1210","Shop · Pre-assembly"],["1230","Shop · Duct"],["1240","Shop · Welded steel"],["1250","Shop · Fittings"]];
+  var SHOP_HANGER=[["1220","Shop · Hanger fab"]];
+  var SHOP_PL=[["1810","Shop · Steel pipe"],["1820","Shop · Copper"],["1830","Shop · PVC"],["1840","Shop · Cast iron"],["1850","Shop · Aquatherm"],["1860","Shop · Fixture fab"]];
+  Object.keys(map).forEach(function(j){
+    var m=map[j];
+    var smLines=(m.phases["1211"]?m.phases["1211"].lines.slice():[]);
+    var hgLines=(m.phases["1220"]?m.phases["1220"].lines.slice():[]);
+    var plLines=(m.phases["1800"]?m.phases["1800"].lines.slice():[]);
+    SHOP_SM.forEach(function(sc){ if(!m.phases[sc[0]]){ m.phases[sc[0]]={desc:sc[1],lines:smLines.slice()}; m.phaseList.push(sc[0]); } });
+    SHOP_HANGER.forEach(function(sc){ if(!m.phases[sc[0]]){ m.phases[sc[0]]={desc:sc[1],lines:hgLines.slice()}; m.phaseList.push(sc[0]); } });
+    SHOP_PL.forEach(function(sc){ if(!m.phases[sc[0]]){ m.phases[sc[0]]={desc:sc[1],lines:plLines.slice()}; m.phaseList.push(sc[0]); } });
+  });
+  Object.keys(map).forEach(function(j){
+    map[j].phaseList.sort(function(a,b){return (parseInt(a)||0)-(parseInt(b)||0)||String(a).localeCompare(String(b));});
+    Object.keys(map[j].phases).forEach(function(p){ map[j].phases[p].lines.sort(function(a,b){return (parseInt(a.line)||0)-(parseInt(b.line)||0);}); });
+  });
+  return {map:map, jobs:jobs};
+}
+async function loadRefData(){
+  loadOtCol();
+  try{
+    var emp=await gGetAll(LIST.emp,["EmployeeNumber","EmployeeName","Active"]);
+    var jt=await gGetAll(LIST.jobtasks,["JobNo","JobName","PhaseCode","PhaseDesc","LineNum","LineDesc","Active"]);
+    REF.emp=activeOnly(emp).sort(function(a,b){return (a.EmployeeName||"").localeCompare(b.EmployeeName||"");});
+    var built=buildMap(activeOnly(jt));
+    var jl=await gGetAll(LIST.jobs,["Title","Archive"]); var arch={}; jl.forEach(function(j){ if(j.Archive===true||j.Archive==="Yes"||j.Archive==="true") arch[String(j.Title||"").trim()]=1; });
+    built.jobs=built.jobs.filter(function(j){ return !arch[j.JobNo]; });
+    REF.map=built.map; REF.jobs=built.jobs;
+    initUI();
+  }catch(e){ document.getElementById("loading").innerHTML="Could not load data: "+e.message; }
+}
+
+/* ============ UI ============ */
+function initUI(){
+  document.getElementById("loading").style.display="none";
+  document.getElementById("main").style.display="block";
+  var d=new Date(); var iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  document.getElementById("workDate").value=iso;
+  try{var last=JSON.parse(localStorage.getItem("vm_tc_lastcrew")||"[]");
+      last.forEach(function(e){crewSel[e.num]={num:e.num,name:e.name};});}catch(e){}
+  renderCrew(); renderChips();
+  if(entries.length===0) addEntry();
+  renderEntries(); renderSummary();
+  document.getElementById("crewSearch").oninput=renderCrew;
+  document.getElementById("addEntry").onclick=function(){addEntry();renderEntries();renderSummary();};
+  document.getElementById("submitBtn").onclick=submit;
+}
+function renderCrew(){
+  var q=(document.getElementById("crewSearch").value||"").toLowerCase();
+  var box=document.getElementById("crewBox"); box.innerHTML="";
+  REF.emp.forEach(function(e){
+    var num=e.EmployeeNumber, name=e.EmployeeName||"";
+    if(q && !(name.toLowerCase().indexOf(q)>=0 || (num||"").indexOf(q)>=0)) return;
+    var row=document.createElement("label"); row.className="crewrow";
+    var cb=document.createElement("input"); cb.type="checkbox"; cb.checked=!!crewSel[num];
+    cb.onchange=function(){ if(cb.checked){crewSel[num]={num:num,name:name};} else {delete crewSel[num]; entries.forEach(function(en){delete en.apply[num];});} renderChips(); renderEntries(); renderSummary(); saveCrew(); };
+    var nm=document.createElement("span"); nm.textContent=name;
+    var nn=document.createElement("span"); nn.className="num"; nn.textContent="#"+num;
+    row.appendChild(cb); row.appendChild(nm); row.appendChild(nn); box.appendChild(row);
+  });
+}
+function saveCrew(){ try{localStorage.setItem("vm_tc_lastcrew",JSON.stringify(Object.values(crewSel)));}catch(e){} }
+function renderChips(){
+  var c=document.getElementById("crewChips"); c.innerHTML="";
+  var arr=Object.values(crewSel);
+  if(arr.length===0){c.innerHTML='<span class="hint">No crew selected yet.</span>';return;}
+  arr.forEach(function(e){var s=document.createElement("span");s.className="chip";s.textContent=e.name;c.appendChild(s);});
+}
+function addEntry(){ entries.push({id:eid++,pay:"Regular",ot:false,job:"",jobName:"",phase:"",line:"",hours:"",apply:{}}); }
+function opt(v,t,sel){ return '<option value="'+String(v).replace(/"/g,'&quot;')+'"'+(sel===v?" selected":"")+'>'+t+'</option>'; }
+function renderEntries(){
+  var wrap=document.getElementById("entries"); wrap.innerHTML="";
+  var crew=Object.values(crewSel);
+  entries.forEach(function(en,idx){
+    var div=document.createElement("div"); div.className="entry"+(en.pay==="Regular"&&en.ot?" isot":"");
+    var tabs=PAYTYPES.map(function(p){return '<div class="paytab'+(en.pay===p?" on":"")+'" data-p="'+p+'">'+p+'</div>';}).join("");
+    var jm=en.job&&REF.map[en.job]?REF.map[en.job]:null;
+    var phasesForJob=jm?jm.phaseList:[];
+    var linesForPhase=(jm&&en.phase&&jm.phases[en.phase])?jm.phases[en.phase].lines:[];
+    var jobSel='<option value="">— Select job —</option>'+REF.jobs.map(function(j){return opt(j.JobNo,(j.JobName?(j.JobName+" · "+j.JobNo):j.JobNo),en.job);}).join("");
+    var phSel='<option value="">'+(en.job?'— Select phase —':'— Pick a job first —')+'</option>'+phasesForJob.map(function(p){var d=jm.phases[p].desc;return opt(p,p+(d?" · "+d:""),en.phase);}).join("");
+    var lnSel='<option value="">'+(en.phase?'— Select line —':'— Pick a phase first —')+'</option>'+linesForPhase.map(function(l){return opt(l.line,l.line+(l.ldesc?" · "+l.ldesc:""),en.line);}).join("");
+    var noLine=en.phase&&linesForPhase.length===0;
+    var lineField=noLine
+      ? '<div><label>Line</label><div class="hint" style="padding:11px 0 0">No line code for this phase.</div></div>'
+      : '<div><label>Line <span class="req">*</span></label><select data-f="line">'+lnSel+'</select></div>';
+    var jobBlock=en.pay==="Regular"?(
+      '<label>Job <span class="req">*</span></label><select data-f="job">'+jobSel+'</select>'+
+      '<div class="grid2"><div><label>Phase <span class="req">*</span></label><select data-f="phase">'+phSel+'</select></div>'+
+      lineField+'</div>'):
+      '<div class="hint" style="margin:6px 0">'+en.pay+' time — no job/phase/line needed.</div>';
+    var applyMini=crew.length? ('<div class="applygrid">'+
+        '<label class="mini"><input type="checkbox" data-all="1" '+(crew.length&&crew.every(function(c){return en.apply[c.num];})?"checked":"")+'> <b>All crew</b></label>'+
+        crew.map(function(c){return '<label class="mini"><input type="checkbox" data-emp="'+c.num+'" '+(en.apply[c.num]?"checked":"")+'> '+c.name+'</label>';}).join("")+
+      '</div>') : '<div class="hint">Select crew in step 2 first.</div>';
+    div.innerHTML=
+      '<div class="top"><b>Entry '+(idx+1)+'</b><button class="btn-x" data-del="1" title="Remove">&times;</button></div>'+
+      '<div class="paytabs">'+tabs+'</div>'+
+      jobBlock+
+      ((OT_COL&&en.pay==="Regular")?'<div class="otrow"><span class="lbl">Hours are</span><div class="otseg"><button type="button" data-ot="0" class="'+(!en.ot?"on":"")+'">Regular</button><button type="button" data-ot="1" class="ot'+(en.ot?" on":"")+'">Overtime</button></div></div>':'')+
+      (en.pay==="Regular"?('<label>Hours <span class="req">*</span> <span class="hint">(0.5 steps)</span></label>'+
+      '<input type="number" data-f="hours" min="0.5" step="0.5" inputmode="decimal" value="'+(en.hours||"")+'" placeholder="e.g. 8">'):
+      '<div class="hint" style="margin:6px 0 2px">No hours — this marks the checked crew as <b>'+en.pay.toLowerCase()+'</b> for the day.</div>')+
+      '<div class="applybox"><label>Applies to <span class="req">*</span></label>'+applyMini+'</div>';
+    div.querySelectorAll(".paytab").forEach(function(t){t.onclick=function(){en.pay=t.getAttribute("data-p");if(en.pay!=="Regular"){en.ot=false;en.hours="";}renderEntries();renderSummary();};});
+    div.querySelectorAll("[data-ot]").forEach(function(b){b.onclick=function(){en.ot=(b.getAttribute("data-ot")==="1");renderEntries();renderSummary();};});
+    div.querySelectorAll("[data-f]").forEach(function(el){el.onchange=function(){
+      var f=el.getAttribute("data-f"); en[f]=el.value;
+      if(f==="job"){ en.jobName=REF.map[el.value]?REF.map[el.value].name:""; en.phase=""; en.line=""; renderEntries(); renderSummary(); return; }
+      if(f==="phase"){ en.line=""; renderEntries(); renderSummary(); return; }
+      renderSummary();
+    };});
+    div.querySelector("[data-del]").onclick=function(){entries=entries.filter(function(x){return x.id!==en.id;});if(entries.length===0)addEntry();renderEntries();renderSummary();};
+    var allcb=div.querySelector('[data-all]');
+    if(allcb) allcb.onchange=function(){crew.forEach(function(c){if(allcb.checked)en.apply[c.num]=true;else delete en.apply[c.num];});renderEntries();renderSummary();};
+    div.querySelectorAll('[data-emp]').forEach(function(cb){cb.onchange=function(){var n=cb.getAttribute("data-emp");if(cb.checked)en.apply[n]=true;else delete en.apply[n];renderEntries();renderSummary();};});
+    wrap.appendChild(div);
+  });
+}
+function renderSummary(){
+  var tot={}, ot={}, mark={};
+  entries.forEach(function(en){
+    if(en.pay!=="Regular"){ Object.keys(en.apply).forEach(function(n){ if(crewSel[n]) mark[n]=en.pay; }); return; }
+    var h=parseFloat(en.hours||0)||0; if(h<=0)return;
+    Object.keys(en.apply).forEach(function(n){ if(!crewSel[n])return; tot[n]=(tot[n]||0)+h; if(en.pay==="Regular"&&en.ot) ot[n]=(ot[n]||0)+h; });
+  });
+  var el=document.getElementById("summary");
+  var crew=Object.values(crewSel);
+  if(crew.length===0){el.innerHTML='<span class="hint">Add crew and entries to see totals.</span>';return;}
+  var rows=crew.map(function(c){var h=tot[c.num]||0;var bad=((h===0&&!mark[c.num])||h>16);return '<tr class="'+(bad?"bad":"")+'"><td>'+c.name+'</td><td>'+(h?h+" hrs":(mark[c.num]?"":"—"))+(mark[c.num]?' <span style="color:#1d4ed8;font-weight:800">'+mark[c.num]+'</span>':'')+(ot[c.num]?' <span style="color:#b45309;font-weight:800">('+ot[c.num]+' OT)</span>':'')+'</td></tr>';}).join("");
+  el.innerHTML='<table>'+rows+'</table><div class="hint">Flagged red = no hours (and not marked sick, vacation or holiday) or over 16. Double-check before submitting.</div>';
+}
+
+/* ============ SUBMIT ============ */
+function fmtDateText(iso){var p=iso.split("-");return parseInt(p[1])+"/"+parseInt(p[2])+"/"+p[0];}
+function uuid(){return 'b-'+Date.now()+'-'+Math.random().toString(16).slice(2,8);}
+function showFabNudge(list){
+  var items=list.map(function(x){return '<li style="margin:4px 0"><b>'+esc(x.job)+'</b> &middot; '+esc(x.phase+" "+x.name)+'</li>';}).join("");
+  var ov=document.createElement("div"); ov.id="fabNudge";
+  ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px";
+  ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:430px;width:100%;padding:24px;text-align:center;font-family:inherit"><div style="font-size:34px">\ud83c\udfed</div><h2 style="margin:8px 0 4px;color:#12304d">Got shop production to log?</h2><p style="color:#6b7280;font-size:14px;margin:0 0 8px">You logged fab time on:</p><ul style="text-align:left;display:inline-block;margin:0 0 12px;font-size:14px">'+items+'</ul><p style="color:#6b7280;font-size:13px;margin:0 0 16px">Record the pounds / feet / count for these runs?</p><button id="fabYes" style="width:100%;font-size:16px;font-weight:700;border:none;border-radius:11px;padding:13px;background:#1f4e79;color:#fff;cursor:pointer">Yes &mdash; log these runs &rarr;</button><button id="fabNo" style="width:100%;margin-top:8px;font-size:15px;font-weight:600;border:1.5px solid #e5e7eb;border-radius:11px;padding:12px;background:#fff;color:#1f2937;cursor:pointer">Not yet &mdash; I\'ll log it when it\'s done</button></div>';
+  document.body.appendChild(ov);
+  document.getElementById("fabYes").onclick=function(){ window.location.href="/shopproduction.html"; };
+  document.getElementById("fabNo").onclick=function(){ var e=document.getElementById("fabNudge"); if(e&&e.parentNode) e.parentNode.removeChild(e); };
+}
+async function submit(){
+  var msg=document.getElementById("msg"); msg.className="msg"; msg.textContent="";
+  var iso=document.getElementById("workDate").value;
+  if(!iso){msg.className="msg err";msg.textContent="Pick a work date.";return;}
+  var crew=Object.values(crewSel);
+  if(crew.length===0){msg.className="msg err";msg.textContent="Select at least one crew member.";return;}
+  var rows=[]; var problems=[];
+  entries.forEach(function(en,idx){
+    var off=en.pay!=="Regular", h=off?0:(parseFloat(en.hours||0)||0);   /* sick / vacation / holiday go in with no hours */
+    var who=Object.keys(en.apply).filter(function(n){return crewSel[n];});
+    if(!off&&h<=0){problems.push("Entry "+(idx+1)+": hours missing.");}
+    if(who.length===0){problems.push("Entry "+(idx+1)+": no crew checked.");}
+    if(en.pay==="Regular"){
+      if(!en.job||!en.phase){problems.push("Entry "+(idx+1)+": job and phase required.");}
+      else { var jm2=REF.map[en.job]; var hasLines=jm2&&jm2.phases[en.phase]&&jm2.phases[en.phase].lines.length>0; if(hasLines&&!en.line){problems.push("Entry "+(idx+1)+": line required.");} }
+    }
+    if((h>0||off) && who.length){
+      who.forEach(function(n){
+        rows.push({
+          Title:crewSel[n].name+" "+iso+" "+(en.job||en.pay),
+          WorkDate:iso, WorkDateText:fmtDateText(iso),
+          EmployeeNumber:n, EmployeeName:crewSel[n].name, PayType:en.pay,
+          JobNo:en.pay==="Regular"?en.job:"", JobName:en.pay==="Regular"?en.jobName:"",
+          PhaseCode:en.pay==="Regular"?en.phase:"", LineNum:en.pay==="Regular"?en.line:"",
+          Hours:h, Foreman:loginName, ForemanEmail:loginEmail
+        });
+        if(OT_COL){ var isOt=(en.pay==="Regular"&&!!en.ot); rows[rows.length-1].Overtime=OT_COL.boolean?isOt:(isOt?"Yes":"No"); }
+      });
+    }
+  });
+  if(problems.length){msg.className="msg err";msg.innerHTML="Fix these:<br>"+problems.join("<br>");return;}
+  if(rows.length===0){msg.className="msg err";msg.textContent="Nothing to submit.";return;}
+  var batch=uuid(); var when=new Date().toLocaleString();
+  var btn=document.getElementById("submitBtn"); btn.disabled=true; btn.textContent="Submitting "+rows.length+" lines…";
+  try{
+    var token=await getToken();
+    var ok=0;
+    for(var i=0;i<rows.length;i++){
+      rows[i].BatchId=batch; rows[i].SubmittedAt=when;
+      var r=await fetch(GRAPH+LIST.tc+"/items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:rows[i]})});
+      if(r.ok)ok++; else {var er=await r.json();throw new Error((er.error&&er.error.message)||("HTTP "+r.status));}
+    }
+    if(window.VMDraft)VMDraft.clear("vm_tc_draft_v1");msg.className="msg ok"; msg.textContent="✓ Submitted "+ok+" time lines for "+crew.length+" crew on "+fmtDateText(iso)+". You can close this or enter another day.";
+    var fabSeen={}, fabList=[]; rows.forEach(function(r){ if(FAB_CODES[r.PhaseCode]){ var k=r.JobNo+"|"+r.PhaseCode; if(!fabSeen[k]){ fabSeen[k]=1; fabList.push({job:r.JobNo,phase:r.PhaseCode,name:FAB_CODES[r.PhaseCode]}); } } });
+    entries=[]; addEntry(); renderEntries(); renderSummary();
+    window.scrollTo({top:0,behavior:"smooth"});
+    if(fabList.length) showFabNudge(fabList);
+  }catch(e){ msg.className="msg err"; msg.textContent="Submit failed: "+e.message; }
+  finally{ btn.disabled=false; btn.textContent="Submit timecard"; }
+}
+</script>
+<script>
+/* ===== Job lists show NAME first, A–Z (e.g. "Epic Phase II · A26103") =====
+   Works on any <select> or <datalist> whose options are jobs. Values the page saves are unchanged:
+   a picked datalist entry is turned back into "A26103 Epic Phase II" before the page reads it. */
+(function(){
+  var NO="[A-Z]?\\d{2}[A-Z]?-?\\d{3,}";
+  var FWD=new RegExp("^("+NO+")(?:\\s*·\\s*|\\s+)(.+)$"), REV=new RegExp("^(.+?)\\s+·\\s+("+NO+")$");
+  function fl(t){ var m=FWD.exec(String(t||"").trim()); return m?{no:m[1],name:m[2].trim()}:null; }
+  function cmp(a,b){ return a.k.localeCompare(b.k,undefined,{sensitivity:"base",numeric:true}); }
+  function doSelect(sel){
+    var opts=Array.prototype.slice.call(sel.options), real=opts.filter(function(o){return o.value!=="";});
+    var jobs=real.filter(function(o){ return o.getAttribute("data-vmflip")||fl(o.textContent); });
+    if(jobs.length<2||jobs.length<real.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmflip");})) return;
+    var v=sel.value;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmflip")) return; if(!o.hasAttribute("value")) o.setAttribute("value",o.textContent); var f=fl(o.textContent); o.textContent=f.name+" · "+f.no; o.setAttribute("data-vmflip","1"); });
+    var items=jobs.map(function(o){return {o:o,k:o.textContent.toLowerCase()};}).sort(cmp);
+    items.forEach(function(it){ sel.appendChild(it.o); });
+    opts.filter(function(o){return jobs.indexOf(o)<0&&o.value!=="";}).forEach(function(o){ sel.appendChild(o); });
+    sel.value=v;
+  }
+  function doList(dl){
+    var opts=Array.prototype.slice.call(dl.options), jobs=opts.filter(function(o){ return o.getAttribute("data-vmorig")||fl(o.value); });
+    if(jobs.length<2||jobs.length<opts.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmorig");})) return;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmorig")) return; var f=fl(o.value); o.setAttribute("data-vmorig",o.value); o.value=f.name+" · "+f.no; });
+    jobs.map(function(o){return {o:o,k:o.value.toLowerCase()};}).sort(cmp).forEach(function(it){ dl.appendChild(it.o); });
+  }
+  var busy=false;
+  function scan(){ if(busy) return; busy=true; try{ document.querySelectorAll("select").forEach(doSelect); document.querySelectorAll("datalist").forEach(doList); }catch(e){} busy=false; }
+  function back(e){ var t=e.target; if(!t||t.tagName!=="INPUT"||!t.getAttribute("list")) return; var m=REV.exec(String(t.value||"").trim()); if(m) t.value=m[2]+" "+m[1]; }
+  document.addEventListener("input",back,true); document.addEventListener("change",back,true); document.addEventListener("focusout",back,true);
+  var tmr=null; new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(scan,30); }).observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState!=="loading") scan(); else document.addEventListener("DOMContentLoaded",scan);
+  window.vmJobScan=scan;
+})();
+</script>
+<script>
+/* running draft — saved on this device until Submit */
+(function(){ var started=false; function go(){ if(started||!window.VMDraft) return; started=true; VMDraft.form({key:"vm_tc_draft_v1",root:"#main",skip:["crewSearch"],
+    label:function(){ return Object.keys(crewSel).length+" crew, "+entries.length+" line"+(entries.length===1?"":"s"); },
+    extra:{get:function(){ return {crew:crewSel,entries:entries}; },
+           set:function(x){ if(!x) return; crewSel=x.crew||{}; entries=(x.entries&&x.entries.length)?x.entries:entries; entries.forEach(function(en){ if(en.id>=eid) eid=en.id+1; }); saveCrew(); renderCrew(); renderChips(); renderEntries(); renderSummary(); }}}); }
+  var _o=window.initUI; window.initUI=function(){ var r=_o.apply(this,arguments); setTimeout(go,300); return r; };
+  window.addEventListener("load",function(){ setTimeout(function(){ var app=document.getElementById("main"); if(app&&app.style.display==="block") go(); },2500); });
+})();
+</script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Bassett Construction — Employee Portal</title>
+<style>
+:root{--vm:#1f4e79;--vm2:#12304d;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header .row{max-width:820px;margin:0 auto;display:flex;align-items:center;gap:12px}
+header img{height:44px;width:auto;background:#fff;border-radius:8px;padding:5px 7px;box-shadow:0 1px 3px rgba(0,0,0,.2);flex:0 0 auto}
+header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.3px}
+header .who{font-size:12px;opacity:.9;margin-top:2px}
+.wrap{max-width:820px;margin:0 auto;padding:18px 14px 60px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+.tile{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 16px;text-decoration:none;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.05);transition:.12s}
+.tile:hover{border-color:var(--vm);box-shadow:0 4px 14px rgba(31,78,121,.15);transform:translateY(-1px)}
+.tile .ic{width:46px;height:46px;flex:0 0 auto;border-radius:12px;background:#e8f0f8;color:var(--vm);display:flex;align-items:center;justify-content:center;font-size:22px}
+.tile .tx b{display:block;font-size:16px;color:var(--vm2)}
+.tile .tx span{font-size:12.5px;color:var(--mut)}
+.sec{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--mut);margin:22px 4px 8px}
+.gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--vm),var(--vm2));display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center;padding:24px}
+.gate .box{max-width:360px}
+.gate img{height:74px;width:auto;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.gate h1{font-size:22px;margin:0 0 6px}
+.gate p{opacity:.9;font-size:14px;margin:0 0 20px}
+.gate button{background:#fff;color:var(--vm2);border:none;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
+.gate .msg{margin-top:14px;font-size:13px;opacity:.9}
+.tile[data-role]{display:none}
+.tile[data-role].show{display:flex}
+.sec.empty-sec,.grid.empty-sec{display:none}
+.foot{text-align:center;font-size:11px;color:var(--mut);margin-top:28px;line-height:1.5}
+.myday{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.myday .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.myday .hd b{font-size:17px;color:var(--vm2)}
+.rolechips{display:flex;gap:5px;flex-wrap:wrap}.rolechips button{border:1.5px solid #c5d5e6;background:#fff;color:var(--vm2);border-radius:16px;padding:4px 11px;font-size:12px;font-weight:700;cursor:pointer}
+.rolechips button.on{background:var(--vm2);border-color:var(--vm2);color:#fff}
+.due{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.due a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:13px;font-weight:700;border-radius:18px;padding:6px 12px;background:#eef2f7;color:#475569}
+.due a.ok{background:#dcfce7;color:#15803d}.due a.warn{background:#fef3c7;color:#92400e}.due a.bad{background:#fde8e8;color:#b91c1c}
+.myday .grid .tile{padding:14px 14px}.myday .grid .tile .ic{width:40px;height:40px;font-size:20px}
+.allhd{display:flex;justify-content:space-between;align-items:center;margin:26px 4px 0}
+.allhd b{font-size:13px;letter-spacing:.5px;text-transform:uppercase;color:var(--vm2)}
+.allhd input{border:1.5px solid #cbd5e1;border-radius:9px;padding:7px 10px;font-size:14px;width:180px;max-width:50%}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/roles.js"></script>
+<script src="/draft.js"></script>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bassett">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+</head>
+<body>
+<div id="gate" class="gate"><div class="box">
+  <img src="/logo.png" alt="Bassett Construction">
+  <h1>Bassett Construction</h1>
+  <p>Employee Portal. Sign in with your Bassett Construction account to continue.</p>
+  <button id="signin">Sign in with Microsoft</button>
+  <div class="msg" id="gateMsg"></div>
+</div></div>
+
+<header>
+  <div class="row">
+    <img src="/logo.png" alt="Bassett Construction">
+    <div>
+      <h1>Employee Portal</h1>
+      <div class="who" id="who"></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap" id="app" style="display:none">
+  <div class="myday" id="myday">
+    <div class="hd"><b id="mdTitle">My day</b><div class="rolechips" id="roleChips"></div></div>
+    <div class="due" id="due"></div>
+    <div class="grid" id="mdGrid"></div>
+  </div>
+  <div class="allhd"><b>All tools</b><input type="search" id="find" placeholder="Find a tool…"></div>
+  <div id="sections"></div>
+  <div class="foot">Bassett Construction &bull; Employee Portal &bull; Access limited to Bassett Construction accounts.</div>
+</div>
+
+<script>
+var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
+var msalInstance=new msal.PublicClientApplication(MSAL_CONFIG);
+function E(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+/* ===== Every tool, once. who: all | lead (foremen, PMs, admins) | pm (PMs, admins) | admin | owner | shop (shop + admins) =====
+   Hidden buttons are a convenience only; each page still checks access itself. */
+var T={
+ timecard:{h:"/timecard.html",i:"&#128337;",n:"Daily Timecard",s:"Foremen: enter crew time"},
+ dailylog:{h:"/",i:"&#128221;",n:"Daily Field Log",s:"The day's field report"},
+ lookahead:{h:"/lookahead.html",i:"&#128301;",n:"2-Week Look-Ahead",s:"Plan the next two weeks"},
+ pretask:{h:"/pretask.html",i:"&#129466;",n:"Pre-Task Plan",s:"Morning JHA & crew sign-on"},
+ tm:{h:"/tmticket.html",i:"&#9997;&#65039;",n:"T&M Ticket",s:"Extra work, signed by the customer"},
+ mysubs:{h:"/mysubmissions.html",i:"&#128203;",n:"My Submissions",s:"Your timecards, logs & reports"},
+ service:{h:"/servicereport.html",i:"&#128295;",n:"Service Report",s:"Service ticket / daily report"},
+ pmvisit:{h:"/pmvisit.html",i:"&#128736;&#65039;",n:"PM Visit",s:"Pick the site — units load pre-filled"},
+ startup:{h:"/startupreport.html",i:"&#9881;&#65039;",n:"Start-Up Report",s:"New equipment start-up checklists"},
+ bechtel:{h:"/bechtel.html",i:"&#127981;",n:"Bechtel Daily Report",s:"PCAPP / SDC subcontractor daily",w:"svcadm"},
+ equip:{h:"/equipment.html",i:"&#128269;",n:"Equipment Register",s:"Units by tag, model, serial — full history"},
+ toolbox:{h:"/toolbox.html",i:"&#128227;",n:"Toolbox Talks",s:"This month's talks & crew sign-off"},
+ incident:{h:"/incident.html",i:"&#129657;",n:"Incident Report",s:"Injury, damage, vehicle or spill"},
+ closecall:{h:"/closecall.html",i:"&#9888;&#65039;",n:"Close-Call Report",s:"Near miss — what almost happened"},
+ training:{h:"/training.html",i:"&#127891;",n:"Training Sign-In",s:"Log a training session & roster"},
+ certs:{h:"/certifications.html",i:"&#129706;",n:"Certifications & Fleet",s:"Cards, trucks, DOT & registrations"},
+ mytasks:{h:"/mytasks.html",i:"&#128204;",n:"My Tasks",s:"Action items assigned to you"},
+ actions:{h:"/assigntask.html",i:"&#9745;&#65039;",n:"Action Items",s:"Assign & track tasks by job",w:"task"},
+ tasksched:{h:"/taskschedule.html",i:"&#128200;",n:"Task Schedule",s:"Budget vs. earned hours by phase"},
+ punch:{h:"/punch.html",i:"&#128203;",n:"Punch & Deficiency",s:"Punch lists, photos & sign-off",w:"lead"},
+ pressure:{h:"/pressuretest.html",i:"&#127777;&#65039;",n:"Pressure Test",s:"Pipe, gas, med gas, refrigerant, duct leakage"},
+ transmittal:{h:"/transmittal.html",i:"&#128228;",n:"Transmittal",s:"Hand-off of items, with photo"},
+ files:{h:"/fieldfiles.html",i:"&#128193;",n:"Field Files",s:"Your job's drawings & files"},
+ closeout:{h:"/closeout.html",i:"&#9989;",n:"Job Closeout",s:"O&Ms, warranties, permits, punch",w:"pm"},
+ orders:{h:"/orders.html",i:"&#128230;",n:"Order Log",s:"POs, backorders & receiving",w:"lead"},
+ fuel:{h:"/vehicle.html",i:"&#9981;",n:"Vehicle Fuel Report",s:"Fill-up photos, mileage & oil sticker"},
+ rentals:{h:"/rentals.html",i:"&#127959;&#65039;",n:"Equipment Rentals",s:"Request a lift & call rentals off"},
+ fitting:{h:"/fitting.html",i:"&#128208;",n:"Fitting Ticket",s:"Draw duct & fittings, send to the shop"},
+ shopqueue:{h:"/shopqueue.html",i:"&#128229;",n:"Shop Queue",s:"Fitting tickets from the field",w:"shop"},
+ fabrun:{h:"/shopproduction.html",i:"&#128296;",n:"Shop Fab Run",s:"Log a fabrication batch",w:"shop"},
+ billout:{h:"/shopbillout.html",i:"&#129534;",n:"Shop Bill-Out",s:"Bill shop material or inventory pulls to a job",w:"billout"},
+ shoplog:{h:"/shoplog.html",i:"&#128221;",n:"Shop Daily Log",s:"Jobs, problems & foreman talks",w:"shop"},
+ shopdash:{h:"/shopdash.html",i:"&#128202;",n:"Shop Production",s:"Fab rates & best batch size",w:"shop"},
+ absence:{h:"/absence.html",i:"&#128197;",n:"Absence / Sick Request",s:"Request time off"},
+ expense:{h:"/expense.html",i:"&#128176;",n:"Expense / Reimbursement",s:"Submit expenses for payment"},
+ sop:{h:"/library.html?lib=sop",i:"&#128218;",n:"SOP Library",s:"Standard operating procedures"},
+ sds:{h:"/library.html?lib=sds",i:"&#129514;",n:"Safety Data Sheets",s:"SDS for products & chemicals"},
+ writeup:{h:"/writeup.html",i:"&#128221;",n:"Employee Write-Up",s:"Safety, attendance & conduct",w:"lead"},
+ fleetfuel:{h:"/fleetfuel.html",i:"&#9981;",n:"Fleet Fuel & MPG",s:"Alarms, oil changes, MPG by make & model",w:"admin"},
+ dashboard:{h:"/dashboard.html",i:"&#128202;",n:"Executive Dashboard",s:"Everything at a glance",w:"admin"},
+ lareview:{h:"/lookaheadreview.html",i:"&#128197;",n:"Look-Ahead Review",s:"Every look-ahead for the Monday meeting",w:"pm"},
+ weekly:{h:"/weeklyreport.html",i:"&#128240;",n:"Weekly Owner Report",s:"Draft the weekly owner / GC report",w:"pm"},
+ manpower:{h:"/manpower.html",i:"&#128200;",n:"Manpower Load",s:"Company man-hours by job",w:"pm"},
+ bids:{h:"/bids.html",i:"&#127919;",n:"Bid Tracking",s:"Bids, hit ratios, GCs",w:"owner"},
+ compliance:{h:"/compliance.html",i:"&#9989;",n:"Compliance",s:"Timecards, logs & look-aheads in vs. not",w:"pm"},
+ adminreview:{h:"/adminreview.html",i:"&#128269;",n:"Admin Review",s:"Review & correct submitted reports",w:"admin"},
+ curjobs:{h:"/jobs.html",i:"&#128679;",n:"Current Jobs",s:"Every open job"},
+ jobsetup:{h:"/jobsetup.html",i:"&#9881;&#65039;",n:"Job Setup",s:"Load a job's phase & line codes",w:"pm"},
+ phasecodes:{h:"/phasecodes.html",i:"&#10133;",n:"Phase Codes",s:"Add, lock or delete phase/line codes",w:"pm"},
+ employees:{h:"/employees.html",i:"&#128101;",n:"Employee Setup",s:"Crew list & who has which role",w:"admin"},
+ tcadmin:{h:"/tcadmin.html",i:"&#128202;",n:"Timecard Admin",s:"Accounting: all entries + CSV",w:"admin"}
+};
+if(APP.tools) Object.keys(T).forEach(function(k){ if(APP.tools.indexOf(k)<0) delete T[k]; });
+var SECTIONS=[
+ ["Field",["timecard","dailylog","lookahead","pretask","tm","rentals","fitting","fuel","mysubs"]],
+ ["Service",["service","pmvisit","startup","equip","bechtel"]],
+ ["Safety & training",["toolbox","incident","closecall","training","certs"]],
+ ["Jobs & quality",["curjobs","mytasks","actions","tasksched","punch","orders","pressure","transmittal","files","closeout"]],
+ ["Shop",["shopqueue","fabrun","billout","shoplog","shopdash"]],
+ ["HR & documents",["absence","expense","sop","sds","writeup"]],
+ ["Management",["dashboard","fleetfuel","lareview","weekly","manpower","bids","compliance","adminreview"]],
+ ["Office setup",["jobsetup","phasecodes","employees","tcadmin"]]
+];
+var MIN_SECTION=3;   /* a section showing fewer tools than this folds into "More tools" — no 1- or 2-button headings */
+/* My day: the handful of tools each kind of person uses most, in the order the day runs */
+var MYDAY={
+ owner:{t:"Owner",k:["dashboard","compliance","adminreview","orders","actions","bids"]},
+ office:{t:"Office",k:["adminreview","compliance","tcadmin","orders","employees","mytasks"]},
+ pm:{t:"PM",k:["lareview","tasksched","actions","punch","closeout","weekly"]},
+ foreman:{t:"Foreman",k:["pretask","tm","dailylog","timecard","lookahead","mytasks"]},
+ shop:{t:"Shop",k:["shopqueue","fabrun","billout","shoplog","fitting","mytasks"]},
+ svc:{t:"Service",k:["service","bechtel","pmvisit","startup","equip","mytasks"]},
+ crew:{t:"Crew",k:["mytasks","toolbox","closecall","fuel","absence","expense"]}
+};
+var ROLE={owner:false,admin:false,pm:false,foreman:false,shop:false,svc:false}, ME_EMAIL="", PICK=null;
+function can(w){ var r=ROLE; if(!w||w==="all") return true; if(w==="owner") return r.owner; if(r.admin) return true;
+  if(w==="pm") return r.pm; if(w==="lead") return r.pm||r.foreman; if(w==="task") return r.pm||r.foreman||r.shop; if(w==="billout") return r.shop||r.foreman; if(w==="shop") return r.shop; if(w==="svcadm") return r.svc; return false; }
+function tileHtml(k){ var t=T[k]; return '<a class="tile" href="'+t.h+'" data-k="'+k+'"><div class="ic">'+t.i+'</div><div class="tx"><b>'+esc(t.n)+'</b><span>'+esc(t.s)+'</span></div></a>'; }
+function myKinds(){ var r=ROLE, out=[]; if(r.owner) out.push("owner"); if(r.admin&&!r.owner) out.push("office"); if(r.pm) out.push("pm"); if(r.foreman) out.push("foreman"); if(r.shop) out.push("shop"); if(r.svc) out.push("svc"); if(!out.length) out.push("crew"); return out; }
+function render(){
+  var kinds=myKinds(), saved=null; try{ saved=localStorage.getItem("vm_myday_pick"); }catch(e){}
+  if(!PICK||kinds.indexOf(PICK)<0) PICK=kinds.indexOf(saved)>-1?saved:kinds[0];
+  E("roleChips").innerHTML=kinds.length>1?kinds.map(function(k){ return '<button data-k="'+k+'" class="'+(k===PICK?"on":"")+'">'+MYDAY[k].t+'</button>'; }).join(""):"";
+  E("roleChips").querySelectorAll("button").forEach(function(b){ b.onclick=function(){ PICK=b.getAttribute("data-k"); try{ localStorage.setItem("vm_myday_pick",PICK); }catch(e){} render(); }; });
+  E("mdTitle").textContent="My day"+(kinds.length>1?"":" · "+MYDAY[PICK].t);
+  var mdk=MYDAY[PICK].k.filter(function(k){ return T[k]&&can(T[k].w); }); if(!mdk.length) mdk=Object.keys(T).filter(function(k){ return can(T[k].w); }).slice(0,6);
+  E("mdGrid").innerHTML=mdk.map(tileHtml).join("");
+  /* all tools: sections with too few visible tools fold into More tools */
+  var q=(E("find").value||"").toLowerCase().trim(), h="", more=[];
+  SECTIONS.forEach(function(sec){ var ks=sec[1].filter(function(k){ return T[k]&&can(T[k].w)&&(!q||(T[k].n+" "+T[k].s).toLowerCase().indexOf(q)>-1); });
+    if(!ks.length) return; if(ks.length<MIN_SECTION&&!q){ more=more.concat(ks); return; }
+    h+='<div class="sec">'+esc(sec[0])+'</div><div class="grid">'+ks.map(tileHtml).join("")+'</div>'; });
+  if(more.length) h+='<div class="sec">More tools</div><div class="grid">'+more.map(tileHtml).join("")+'</div>';
+  if(!h) h='<div class="sec">Nothing matches “'+esc(q)+'”.</div>';
+  E("sections").innerHTML=h;
+}
+E("find").addEventListener("input",render);
+
+/* ===== Due today: what this person still owes =====*/
+function pad(n){return (n<10?"0":"")+n;}
+function ymd(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function d10(v){ return String(v||"").slice(0,10); }
+var SITE_URL=("https://graph.microsoft.com/v1.0/sites/"+(APP.site)+"/lists/");
+async function rows(tok,list,select,filter){ var url=SITE_URL+list+"/items?$expand=fields($select="+select+")&$top=999"+(filter?"&$filter="+encodeURIComponent(filter):""), out=[];
+  while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+tok,Prefer:"HonorNonIndexedQueriesWarningMayFailRandomly"}}).then(function(r){return r.json();}); if(j.error) throw new Error(j.error.message); (j.value||[]).forEach(function(it){ if(it.fields) out.push(it.fields); }); url=j["@odata.nextLink"]||null; } return out; }
+async function loadDue(tok,em,myName){
+  var pills=[], now=new Date(), today=ymd(now), dow=now.getDay(), weekday=dow>=1&&dow<=5, late=now.getHours()*60+now.getMinutes()>=14*60+30;
+  var mon=new Date(now); mon.setDate(now.getDate()-((dow+6)%7)); var monday=ymd(mon);
+  var q=function(s){ return String(s).replace(/'/g,"''"); };
+  var jobs=[];
+  if(ROLE.foreman){
+    jobs.push(rows(tok,APP.list("dailylogs"),"LogDate,LoginEmail","fields/LoginEmail eq '"+q(em)+"'").then(function(r){ if(!weekday) return; var done=r.some(function(x){return d10(x.LogDate)===today;});
+      pills.push({o:1,c:done?"ok":(late?"bad":"warn"),t:done?"&#10003; Daily log in":"Daily log due today",h:"/"}); }).catch(function(){}));
+    jobs.push(rows(tok,APP.list("timecards"),"WorkDate,ForemanEmail","fields/ForemanEmail eq '"+q(em)+"'").then(function(r){ if(!weekday) return; var done=r.some(function(x){return d10(x.WorkDate)===today;});
+      pills.push({o:2,c:done?"ok":(late?"bad":"warn"),t:done?"&#10003; Timecard in":"Timecard due today",h:"/timecard.html"}); }).catch(function(){}));
+    if(T.lookahead) jobs.push(rows(tok,APP.list("lookaheads"),"WeekOf,LoginEmail","fields/LoginEmail eq '"+q(em)+"'").then(function(r){ var done=r.some(function(x){ return d10(x.WeekOf)>=monday; });
+      pills.push({o:3,c:done?"ok":(dow>=4||dow===0?"bad":"warn"),t:done?"&#10003; Look-ahead in this week":"Look-ahead due this week",h:"/lookahead.html"}); }).catch(function(){}));
+  }
+  if(T.mytasks) jobs.push(rows(tok,APP.list("actions"),"AssignedTo,AssignedToName,Status,DueDate").then(function(r){
+    var mine=r.filter(function(x){ var to=String(x.AssignedTo||"").toLowerCase().trim(); return (to===em||(!to&&myName&&String(x.AssignedToName||"").toLowerCase()===myName.toLowerCase()))&&String(x.Status||"Open")!=="Done"&&String(x.Status||"Open")!=="Complete"; });
+    var over=mine.filter(function(x){ return x.DueDate&&d10(x.DueDate)<today; }).length;
+    if(mine.length) pills.push({o:4,c:over?"bad":"",t:mine.length+" open task"+(mine.length===1?"":"s")+(over?" · "+over+" overdue":""),h:"/mytasks.html"});
+    else pills.push({o:4,c:"ok",t:"&#10003; No open tasks",h:"/mytasks.html"}); }).catch(function(){}));
+  await Promise.all(jobs);
+  pills.sort(function(a,b){return a.o-b.o;});
+  E("due").innerHTML=pills.map(function(p){ return '<a class="'+p.c+'" href="'+p.h+'">'+p.t+'</a>'; }).join("");
+}
+
+/* ===== sign-in + roles ===== */
+function showApp(acct){ E("gate").style.display="none"; E("app").style.display="block"; E("who").textContent=acct&&acct.username?acct.username:""; applyRoles(acct); }
+var GRAPH_SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var EMP_URL=SITE_URL+((APP.list("employees"))+"/items?$expand=fields($select=EmployeeName,LoginEmail,Admin,Foreman,ShopAccess,PM,Owner,ServiceTech,Active)&$top=999");
+function truthy(v){return v===true||v==="Yes"||v==="true";}
+function autoEmail(n){var p=String(n||"").trim().split(/\s+/).filter(Boolean);if(!p.length)return "";var fi=(p[0][0]||"").toLowerCase(),ln=p[p.length-1].toLowerCase().replace(/[^a-z0-9]/g,"");return (fi&&ln)?(fi+ln+"@"+APP.emailDomain):"";}
+function roleNote(t,fix){ var n=E("roleNote"); if(!n){ n=document.createElement("div"); n.id="roleNote"; n.style.cssText="background:#fef3c7;color:#92400e;border-radius:9px;padding:9px 12px;font-size:13px;margin:0 0 10px"; var a=E("app"); a.insertBefore(n,a.firstChild); }
+  n.textContent=t;
+  if(fix){ var b=document.createElement("button"); b.textContent="Fix my access"; b.style.cssText="margin-left:10px;background:#12304d;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-weight:700;cursor:pointer";
+    b.onclick=function(){ try{ sessionStorage.removeItem("vm_roles_try"); }catch(e){} msalInstance.acquireTokenRedirect({scopes:[GRAPH_SCOPE],account:fix,prompt:"consent"}); }; n.appendChild(b); } }
+var REDIR_TOKEN=null;   /* token handed back by a sign-in redirect — used directly so we don't depend on the silent call */
+function applyRoles(acct){
+  var em=String(acct&&acct.username||"").toLowerCase().trim(); ME_EMAIL=em;
+  ROLE={owner:VMR.isOwner(em), admin:VMR.isOwner(em), pm:VMR.isPM(em), foreman:false, shop:false, svc:VMR.isSvc(em)};
+  try{ var c=JSON.parse(localStorage.getItem("vm_roles_v1")||"null"); if(c&&c.em===em&&c.r) ROLE=Object.assign(ROLE,c.r); }catch(e){}   /* instant from last visit */
+  render();
+  (REDIR_TOKEN?Promise.resolve({accessToken:REDIR_TOKEN}):msalInstance.acquireTokenSilent({scopes:[GRAPH_SCOPE],account:acct})).then(function(tok){
+    var me=null, all=[];
+    function page(u){ return fetch(u,{headers:{Authorization:"Bearer "+tok.accessToken}}).then(function(x){return x.json();}).then(function(j){
+      if(j.error) throw new Error(j.error.message||"no access");
+      (j.value||[]).forEach(function(it){ var f=it.fields||{}; all.push(f); if((f.Active||"Yes")==="No") return; var e2=(f.LoginEmail||"").toLowerCase().trim()||autoEmail(f.EmployeeName); if(e2===em) me=f; });
+      if(j["@odata.nextLink"]) return page(j["@odata.nextLink"]); }); }
+    return page(EMP_URL).then(function(){
+      VMR.store(all);
+      var r={owner:VMR.isOwner(em), admin:false, pm:VMR.isPM(em), foreman:false, shop:false, svc:VMR.isSvc(em)};
+      if(!me && !r.owner) roleNote("Signed in as "+em+" — not found in Employee Setup, so office buttons are hidden. Check the login email on your employee record.");
+      if(me){ r.owner=truthy(me.Owner)||(!("Owner" in me)&&r.owner); r.pm=truthy(me.PM)||(!("PM" in me)&&r.pm); r.svc=truthy(me.ServiceTech)||(!("ServiceTech" in me)&&r.svc);
+        r.admin=truthy(me.Admin); r.foreman=truthy(me.Foreman); r.shop=truthy(me.ShopAccess); }
+      r.admin=r.admin||r.owner;
+      ROLE=r; render();
+      try{ localStorage.setItem("vm_roles_v1",JSON.stringify({em:em,r:r})); }catch(e){}
+      loadDue(tok.accessToken,em,me?String(me.EmployeeName||""):"");
+    }).catch(function(e){ roleNote("Couldn't check your access ("+e.message+"). Office buttons may be hidden — tell the office."); });
+  }).catch(function(e){
+    roleNote("Microsoft needs you to confirm access on this device ("+(e&&(e.errorCode||e.message)||"sign-in")+"). Tap the button and approve, then you'll land back here.",acct);
+    try{ if(!sessionStorage.getItem("vm_roles_try")){ sessionStorage.setItem("vm_roles_try","1"); msalInstance.acquireTokenRedirect({scopes:[GRAPH_SCOPE],account:acct}); } }catch(e){}
+  });
+}
+function start(){
+  msalInstance.handleRedirectPromise().then(function(resp){
+    if(resp&&resp.accessToken&&resp.scopes&&resp.scopes.join(" ").toLowerCase().indexOf("sites.readwrite.all")>-1) REDIR_TOKEN=resp.accessToken;
+    var all=msalInstance.getAllAccounts(), acct=msalInstance.getActiveAccount()||all.filter(function(a){return APP.emailRe.test(a.username||"");})[0]||all[0];
+    if(acct){ msalInstance.setActiveAccount(acct); showApp(acct); }
+  }).catch(function(e){ E("gateMsg").textContent="Sign-in problem: "+String(e); });
+}
+E("signin").onclick=function(){ msalInstance.loginRedirect({scopes:["openid","profile","email",GRAPH_SCOPE]}); };
+start();
+</script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

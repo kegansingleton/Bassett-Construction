@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bassett Construction — Job Setup</title>
+<style>
+:root{--vm:#1f4e79;--vm2:#12304d;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--ok:#15803d;--okbg:#dcfce7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:14px 16px;position:sticky;top:0;z-index:10;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header h1{margin:0;font-size:18px;font-weight:700}
+header .who{font-size:12px;opacity:.9;margin-top:2px}
+.wrap{max-width:820px;margin:0 auto;padding:16px 14px 80px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card h2{margin:0 0 8px;font-size:16px;color:var(--vm2)}
+p.help{color:var(--mut);font-size:14px;margin:6px 0 14px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:10px 0 4px}
+input[type=text]{width:100%;padding:11px;font-size:16px;border:1px solid var(--line);border-radius:9px}
+.codes{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.codes span{background:#f3f4f6;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--ink)}
+.or{text-align:center;color:var(--mut);font-size:13px;font-weight:600;margin:2px 0}
+.drop{border:2px dashed var(--vm);border-radius:12px;padding:34px 18px;text-align:center;background:#fff7f6;cursor:pointer;transition:.15s}
+.drop.drag{background:#e8f0f8}
+.drop b{color:var(--vm2)}
+.drop input{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eef0f2}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+.pill{display:inline-block;background:#e8f0f8;color:var(--vm2);border:1px solid #f5c6c2;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;margin:2px}
+.stat{display:flex;gap:22px;flex-wrap:wrap;margin:10px 0}
+.stat div b{display:block;font-size:22px;color:var(--vm2)}
+.stat div span{font-size:12px;color:var(--mut)}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;background:var(--vm);color:#fff;margin-top:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.msg{padding:12px;border-radius:9px;font-size:14px;margin-top:12px;display:none}
+.msg.ok{background:var(--okbg);color:var(--ok);display:block}
+.msg.err{background:#fde8e8;color:#b91c1c;display:block}
+.msg.info{background:#eff6ff;color:#1d4ed8;display:block}
+.bar{height:10px;background:#eef0f2;border-radius:6px;overflow:hidden;margin-top:10px;display:none}
+.bar > i{display:block;height:100%;width:0;background:var(--vm);transition:width .2s}
+.gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--vm),var(--vm2));display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center;padding:24px}
+.gate .box{max-width:340px}
+.gate h1{font-size:22px;margin:0 0 6px}
+.gate p{opacity:.9;font-size:14px;margin:0 0 20px}
+.gate button{background:#fff;color:var(--vm2);border:none;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
+.mut{color:var(--mut);font-size:13px}
+.preview{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.preview th{position:sticky;top:0;background:#f5f8fb;z-index:1}
+</style>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bassett">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+</head>
+<body>
+<div id="gate" class="gate"><div class="box">
+  <img src="/logo.png" alt="Bassett Construction" style="height:74px;width:auto;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
+  <h1>Bassett Construction</h1>
+  <p>Job Setup. Sign in to load a job's phase &amp; line codes from a Viewpoint task schedule.</p>
+  <button id="signin">Sign in with Microsoft</button>
+  <div id="gateMsg" style="margin-top:14px;font-size:13px;opacity:.9"></div>
+</div></div>
+
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <img src="/logo.png" alt="Bassett Construction" style="height:38px;width:auto;background:#fff;border-radius:8px;padding:4px 6px;box-shadow:0 1px 3px rgba(0,0,0,.2);flex:0 0 auto">
+    <div>
+      <h1>Job Setup — Task Schedule Loader</h1>
+      <div class="who" id="who"></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap" id="app" style="display:none">
+  <div class="card">
+    <h2>Load a job's task schedule</h2>
+    <p class="help">Export the <b>VM JC Task Schedule</b> for a job from your accounting system as a CSV, then drop it below. This reads the job number, phases, and line codes automatically and loads them so foremen can pick them on their timecards. Re-drop a newer export any time to refresh a job.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".csv,text/csv">
+      <div><b>Drop the task schedule CSV here</b><br><span class="mut">or tap to choose a file</span></div>
+    </label>
+    <div class="msg info" id="parseMsg" style="display:none"></div>
+  </div>
+
+  <div class="or">— or —</div>
+
+  <div class="card">
+    <h2>Set up a Q, S, or T job by hand</h2>
+    <p class="help">These jobs all use the same standard phase codes — no export needed. Type the job number and name and it loads them. You can fine-tune the codes for any job later in SharePoint.</p>
+    <div class="codes" id="genCodes"></div>
+    <label>Job number</label>
+    <input type="text" id="mJobNo" placeholder="e.g. 26Q-231">
+    <label>Job name</label>
+    <input type="text" id="mJobName" placeholder="e.g. Smith Building RTU Replacement">
+    <button class="btn" id="manualBtn" style="margin-top:14px">Set up with standard codes</button>
+    <div class="msg" id="manualMsg" style="display:none"></div>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none">
+    <h2>Review before loading</h2>
+    <div class="stat" id="stat"></div>
+    <div id="phasePills"></div>
+    <div class="preview"><table id="previewTbl"></table></div>
+    <button class="btn" id="loadBtn">Load this job into SharePoint</button>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="detailsCard">
+    <h2>Job details</h2>
+    <p class="help">Pick a job to set its dates, files link, PM, GC, and address — or archive it when it's closed. Archived jobs drop off timecards, the manpower chart, and the task schedule (history stays). These feed the portal's Field Files.</p>
+    <label>Job</label>
+    <select id="dJob"><option value="">Loading jobs…</option></select>
+    <div id="dFields" style="display:none;margin-top:6px">
+      <div id="pastFlag" style="display:none;margin:8px 0;padding:9px 12px;border-radius:8px;background:#fde2e2;color:#b91c1c;font-weight:600;font-size:13px"></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><label>Start date</label><input type="date" id="dStart"></div><div style="flex:1;min-width:150px"><label>Finish date</label><input type="date" id="dFinish"></div></div>
+      <label>Datto files link</label>
+      <input type="text" id="dDatto" placeholder="Link to the job's files">
+      <div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:150px"><label>PM name</label><input type="text" id="dPM"></div><div style="flex:1;min-width:150px"><label>GC</label><input type="text" id="dGC"></div></div>
+      <label>Address</label>
+      <input type="text" id="dAddr">
+      <label style="display:flex;align-items:center;gap:10px;margin-top:14px;font-weight:700;cursor:pointer"><input type="checkbox" id="dLA" style="width:22px;height:22px;margin:0"> 2-week look-ahead required</label>
+      <div id="dLAnote" style="font-size:12.5px;color:#6b7280;margin:4px 0 0 32px"></div>
+      <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:12px">
+        <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer"><input type="checkbox" id="dCP" style="width:22px;height:22px;margin:0"> Certified payroll job</label>
+        <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer"><input type="checkbox" id="dPD" style="width:22px;height:22px;margin:0"> Per diem job</label>
+      </div>
+      <div id="dCPnote" style="font-size:12.5px;color:#6b7280;margin:4px 0 0 2px">Feeds the payroll sheet in Timecard Admin.</div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap">
+        <button class="btn" id="dSave">Save details</button>
+        <button class="btn" id="dArchive" style="background:#6b7280">Archive job</button>
+        <span id="dMsg" style="font-size:13px"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/roles.js"></script>
+<script>
+/* ===== CONFIG ===== */
+var SITE_ID=APP.site;
+var LIST={jobTasks:APP.list("jobtasks"),jobs:APP.list("jobs")};
+var GRAPH="https://graph.microsoft.com/v1.0/sites/"+SITE_ID+"/lists/";
+var GBATCH="https://graph.microsoft.com/v1.0/$batch";
+var SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
+// Standard phase codes applied to Q / S / T jobs (no line codes). Editable in SharePoint per job.
+var GENERIC_PHASES=["1110","1115","1151","1211","1210","1310","1335","1600","1620","1670","1710","1720","1735","1740","1745","1770","1790","1800"];
+
+var msalApp=new msal.PublicClientApplication(MSAL_CONFIG);
+var account=null, loginName="";
+var PARSED=null; // {jobs:{jobNo:{name, rows:[{phase,pdesc,line,ldesc,budget}]}}}
+var SUPERADMIN=VMR.owners.slice(), JS_ADMIN=false;
+var NAMED_PM=VMR.pms.slice();
+
+/* ===== AUTH ===== */
+function autoEmail(name){ var p=String(name||"").trim().split(/\s+/).filter(Boolean); if(!p.length) return ""; var fi=(p[0][0]||"").toLowerCase(), ln=p[p.length-1].toLowerCase().replace(/[^a-z0-9]/g,""); return (fi&&ln)?(fi+ln+"@"+APP.emailDomain):""; }
+async function isAdminUser(em){
+  if(SUPERADMIN.indexOf(em)>-1) return true;
+  try{ var token=await getToken();
+    var url=GRAPH+((APP.list("employees"))+"/items?$expand=fields($select=LoginEmail,Admin,EmployeeName,Active)&$top=999"), out=[];
+    while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json();}); if(j.error) break; (j.value||[]).forEach(function(it){if(it.fields)out.push(it.fields);}); url=j["@odata.nextLink"]||null; }
+    return out.some(function(e){ var a=(e.Admin===true||e.Admin==="Yes"||e.Admin==="true"); if(!a||(e.Active||"Yes")==="No") return false; var x=(e.LoginEmail||"").toLowerCase().trim()||autoEmail(e.EmployeeName); return x===em; });
+  }catch(e){ return false; }
+}
+async function afterLogin(acct){
+  account=acct; msalApp.setActiveAccount(acct);
+  loginName=acct.name||acct.username||"";
+  var em=(acct.username||"").toLowerCase();
+  document.getElementById("gate").style.display="none";
+  JS_ADMIN=await isAdminUser(em);
+  var ok=(NAMED_PM.indexOf(em)>-1)||JS_ADMIN;
+  if(!ok){ document.body.innerHTML='<div style="max-width:440px;margin:60px auto;text-align:center;font-family:-apple-system,Segoe UI,sans-serif;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:30px"><h2 style="color:#12304d">Not authorized</h2><p>Job Setup is limited to Project Managers and admins. Signed in as <b>'+esc(em)+'</b>.</p></div>'; return; }
+  document.getElementById("app").style.display="block";
+  document.getElementById("who").textContent=loginName;
+  loadJobDetails();
+}
+async function getToken(){
+  try{var r=await msalApp.acquireTokenSilent({scopes:[SCOPE],account:account});return r.accessToken;}
+  catch(e){ msalApp.acquireTokenRedirect({scopes:[SCOPE]}); throw e; }
+}
+document.getElementById("signin").onclick=function(){ msalApp.loginRedirect({scopes:[SCOPE]}); };
+msalApp.handleRedirectPromise().then(function(resp){
+  var acct=resp&&resp.account?resp.account:(msalApp.getAllAccounts()[0]||null);
+  if(acct) afterLogin(acct);
+}).catch(function(e){ document.getElementById("gateMsg").textContent="Sign-in error: "+e.message; });
+
+/* ===== CSV PARSER (RFC4180: quotes, embedded commas & newlines) ===== */
+function parseCSV(text){
+  var rows=[], row=[], field="", i=0, inQ=false, c;
+  text=text.replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+  while(i<text.length){
+    c=text[i];
+    if(inQ){
+      if(c==='"'){ if(text[i+1]==='"'){field+='"';i+=2;continue;} inQ=false;i++;continue; }
+      field+=c;i++;continue;
+    }
+    if(c==='"'){inQ=true;i++;continue;}
+    if(c===','){row.push(field);field="";i++;continue;}
+    if(c==='\n'){row.push(field);field="";rows.push(row);row=[];i++;continue;}
+    field+=c;i++;
+  }
+  if(field.length||row.length){row.push(field);rows.push(row);}
+  return rows;
+}
+function clean(s){return (s||"").replace(/\s+/g," ").trim();}
+/* Vista exports budgets like "1,234.00" — parseFloat stops at the comma (1,234 -> 1), so strip commas/$ first */
+function hrs(v){ var n=parseFloat(String(v==null?"":v).replace(/[^0-9.\-]/g,"")); return isNaN(n)?0:n; }
+
+/* ===== EXTRACT job/phase/line from your accounting system export ===== */
+function extract(rows){
+  var jobs={}, curJob=null, curName=null;
+  for(var k=0;k<rows.length;k++){
+    var r=rows[k]; while(r.length<60) r.push("");
+    var jn=clean(r[2]).replace(/\.+$/,"");
+    if(jn) curJob=jn;
+    var jfull=clean(r[16]);
+    if(jfull.indexOf("Job:")===0){ curName=clean(jfull.replace(/^Job:\s*\S+\.?\s*/,"")); }
+    var pm=clean(r[18]).match(/^(\d+)/); var phase=pm?pm[1]:"";
+    var line=clean(r[20]);
+    if(phase && line && curJob){
+      if(!jobs[curJob]) jobs[curJob]={name:curName||curJob, seen:{}, rows:[]};
+      if(curName) jobs[curJob].name=curName;
+      var key=phase+"|"+line;
+      if(!jobs[curJob].seen[key]){
+        jobs[curJob].seen[key]=1;
+        jobs[curJob].rows.push({phase:phase, pdesc:clean(r[19]), line:line, ldesc:clean(r[21]), budget:clean(r[22])});
+      }
+    }
+  }
+  return jobs;
+}
+
+/* ===== FILE HANDLING ===== */
+var drop=document.getElementById("drop"), fileInput=document.getElementById("file");
+["dragenter","dragover"].forEach(function(e){drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.add("drag");});});
+["dragleave","drop"].forEach(function(e){drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.remove("drag");});});
+drop.addEventListener("drop",function(ev){ if(ev.dataTransfer.files[0]) handleFile(ev.dataTransfer.files[0]); });
+fileInput.addEventListener("change",function(){ if(fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+function handleFile(f){
+  var pm=document.getElementById("parseMsg");
+  pm.style.display="block"; pm.className="msg info"; pm.textContent="Reading "+f.name+"…";
+  var reader=new FileReader();
+  reader.onload=function(){
+    try{
+      var rows=parseCSV(reader.result);
+      var jobs=extract(rows);
+      var jobNos=Object.keys(jobs);
+      if(jobNos.length===0){ pm.className="msg err"; pm.textContent="Couldn't find phase/line rows in that file. Make sure it's the VM JC Task Schedule export."; return; }
+      PARSED=jobs;
+      pm.className="msg ok"; pm.textContent="Parsed "+f.name+" ✓";
+      renderPreview(jobs);
+    }catch(e){ pm.className="msg err"; pm.textContent="Parse error: "+e.message; }
+  };
+  reader.readAsText(f);
+}
+
+function renderPreview(jobs){
+  var jobNos=Object.keys(jobs);
+  var totalRows=0, allPhases={}, allLines={};
+  jobNos.forEach(function(jn){ jobs[jn].rows.forEach(function(x){ totalRows++; allPhases[x.phase]=1; allLines[x.line]=1; }); });
+  document.getElementById("previewCard").style.display="block";
+  document.getElementById("stat").innerHTML=
+    '<div><b>'+jobNos.length+'</b><span>Job'+(jobNos.length>1?'s':'')+'</span></div>'+
+    '<div><b>'+Object.keys(allPhases).length+'</b><span>Phases</span></div>'+
+    '<div><b>'+totalRows+'</b><span>Phase/line rows</span></div>';
+  var pills='';
+  jobNos.forEach(function(jn){ pills+='<span class="pill">'+jn+' — '+ (jobs[jn].name||'') +'</span>'; });
+  document.getElementById("phasePills").innerHTML=pills;
+  // table preview (all rows — the box scrolls)
+  var tbl='<tr><th>Job</th><th>Phase</th><th>Phase Desc</th><th>Line</th><th>Line Desc</th></tr>';
+  jobNos.forEach(function(jn){ jobs[jn].rows.forEach(function(x){ tbl+='<tr><td>'+jn+'</td><td>'+x.phase+'</td><td>'+esc(x.pdesc)+'</td><td>'+x.line+'</td><td>'+esc(x.ldesc)+'</td></tr>'; }); });
+  document.getElementById("previewTbl").innerHTML=tbl;
+  document.getElementById("msg").style.display="none";
+}
+function esc(s){return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+
+/* ===== GRAPH BATCH HELPERS ===== */
+async function graphBatch(token, requests){
+  // requests: [{id,method,url,body}] up to 20
+  var r=await fetch(GBATCH,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify({requests:requests})});
+  var j=await r.json();
+  return j.responses||[];
+}
+async function getExistingRows(token, jobNo){
+  var rows=[], url=GRAPH+LIST.jobTasks+"/items?$expand=fields($select=JobNo,PhaseCode,LineNum)&$top=999";
+  while(url){
+    var j=await fetch(url,{headers:{Authorization:"Bearer "+token,Prefer:"HonorNonIndexedQueriesWarningMayFailRandomly"}}).then(r=>r.json());
+    if(j.error) throw new Error(j.error.message);
+    (j.value||[]).forEach(function(it){ var f=it.fields||{}; if(f.JobNo===jobNo) rows.push({id:it.id,key:String(f.PhaseCode||"").trim()+"|"+String(f.LineNum||"").trim()}); });
+    url=j["@odata.nextLink"]||null;
+  }
+  return rows;
+}
+
+/* ===== LOAD ===== */
+document.getElementById("loadBtn").onclick=async function(){
+  if(!PARSED) return;
+  var btn=this, msg=document.getElementById("msg"), bar=document.getElementById("bar"), fill=bar.querySelector("i");
+  btn.disabled=true; msg.className="msg info"; msg.style.display="block"; bar.style.display="block";
+  try{
+    var token=await getToken();
+    var jobNos=Object.keys(PARSED);
+    var relPath="/sites/"+SITE_ID+"/lists/"+LIST.jobTasks+"/items";
+    var jobsRel="/sites/"+SITE_ID+"/lists/"+LIST.jobs+"/items";
+    var totalRows=0; jobNos.forEach(function(jn){ totalRows+=PARSED[jn].rows.length; });
+    var done=0, upd=0, add=0;
+
+    for(var ji=0; ji<jobNos.length; ji++){
+      var jn=jobNos[ji], job=PARSED[jn];
+      msg.textContent="Refreshing "+jn+" — reading current rows…";
+      /* UPDATE rows that already exist (keeps PMs' % Complete and Adjustment), ADD new phase/lines.
+         Rows not in the export (e.g. added on the Phase Codes page) are left alone. */
+      var existing=await getExistingRows(token, jn), byKey={};
+      existing.forEach(function(e){ if(!byKey[e.key]) byKey[e.key]=e.id; });
+      await ensureJob(token, jobsRel, jn, job.name);
+      msg.textContent="Loading "+jn+" — writing "+job.rows.length+" phase/line rows…";
+      for(var s=0; s<job.rows.length; s+=20){
+        var chunk=job.rows.slice(s,s+20);
+        var reqs=chunk.map(function(x,ix){
+          var flds={JobName:job.name, PhaseDesc:x.pdesc, LineDesc:x.ldesc, BudgetHours:hrs(x.budget), Active:"Yes"};
+          var id=byKey[String(x.phase).trim()+"|"+String(x.line).trim()];
+          if(id){ upd++; return {id:String(ix),method:"PATCH",url:relPath+"/"+id+"/fields",headers:{"Content-Type":"application/json"},body:flds}; }
+          add++; flds.Title=jn+" "+x.phase+" "+x.line; flds.JobNo=jn; flds.PhaseCode=x.phase; flds.LineNum=x.line;
+          return {id:String(ix),method:"POST",url:relPath,headers:{"Content-Type":"application/json"},body:{fields:flds}};
+        });
+        var resp=await graphBatch(token, reqs);
+        var bad=resp.filter(function(r){return r.status>=300;});
+        if(bad.length){ throw new Error("Write failed ("+bad[0].status+"): "+JSON.stringify(bad[0].body).slice(0,180)); }
+        done+=chunk.length;
+        fill.style.width=Math.round(done/totalRows*100)+"%";
+      }
+    }
+    msg.className="msg ok";
+    msg.innerHTML="✓ Loaded "+jobNos.join(", ")+" — "+upd+" phase/line rows updated (% complete kept), "+add+" new rows added.";
+  }catch(e){ msg.className="msg err"; msg.textContent="Load failed: "+e.message; }
+  finally{ btn.disabled=false; }
+};
+
+async function ensureJob(token, jobsRel, jn, name){
+  // check if job exists
+  /* was building the URL without /v1.0, so the check always failed and a new job row was added on every load */
+  var url=GRAPH+LIST.jobs+"/items?$expand=fields($select=Title)&$top=999";
+  var exists=false;
+  while(url){
+    var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(r=>r.json());
+    if(j.error) throw new Error("Couldn't check the Jobs list: "+j.error.message);
+    (j.value||[]).forEach(function(it){ if(it.fields && String(it.fields.Title).trim()===jn) exists=true; });
+    url=j["@odata.nextLink"]||null;
+    if(exists) break;
+  }
+  if(!exists){
+    await fetch(GRAPH+LIST.jobs+"/items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({fields:{Title:jn}})});
+  }
+}
+
+/* ===== JOB DETAILS (dates, datto, PM, GC, address, archive) ===== */
+var JOBSDATA=[];
+function isArch(v){ return v===true||v==="Yes"||v==="true"; }
+function d10(v){return v?String(v).slice(0,10):"";}
+/* look-ahead rule by job type: A = required by default, Q / T = not by default, S = never */
+function laType(no){ no=String(no||"").trim(); if(/^A/i.test(no)) return "A"; var m=/^\d{2}([A-Z])-/i.exec(no); return m?m[1].toUpperCase():"A"; }
+function laDefault(no){ return laType(no)==="A"; }
+function todayISO(){var d=new Date();function p(n){return (n<10?"0":"")+n;}return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
+function dmsg(t,m){ var el=document.getElementById("dMsg"); if(!el)return; el.textContent=m; el.style.color=(t==="err"?"#b91c1c":"#15803d"); }
+async function loadJobDetails(){
+  try{ var token=await getToken();
+    var url=GRAPH+LIST.jobs+"/items?$expand=fields($select=Title,StartDate,FinishDate,DattoLink,PMName,GC,Address,Archive,LookAheadRequired,CertifiedPayroll,PerDiem)&$top=999", out=[];
+    while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json();}); if(j.error)throw new Error(j.error.message); (j.value||[]).forEach(function(it){if(it.fields)out.push({id:it.id,f:it.fields});}); url=j["@odata.nextLink"]||null; }
+    /* one entry per job number — if duplicates exist, use the row with the most filled-in details */
+    var F=["StartDate","FinishDate","DattoLink","PMName","GC","Address"], best={};
+    out.forEach(function(x){ var k=String(x.f.Title||"").trim(); if(!k) return; var sc=F.filter(function(c){return x.f[c];}).length; if(!best[k]||sc>best[k].sc||(sc===best[k].sc&&+x.id<+best[k].x.id)) best[k]={x:x,sc:sc}; });
+    JOBSDATA=Object.keys(best).map(function(k){return best[k].x;}).sort(function(a,b){return String(a.f.Title).localeCompare(String(b.f.Title));});
+    var sel=document.getElementById("dJob");
+    sel.innerHTML='<option value="">— Select a job —</option>'+JOBSDATA.map(function(x,i){ return '<option value="'+i+'">'+esc(x.f.Title||"")+(isArch(x.f.Archive)?"  (archived)":"")+'</option>'; }).join("");
+    sel.onchange=function(){ fillDetails(sel.value); };
+  }catch(e){ var s=document.getElementById("dJob"); if(s) s.innerHTML='<option value="">Could not load: '+esc(e.message||e)+'</option>'; }
+}
+function fillDetails(i){
+  var box=document.getElementById("dFields");
+  if(i===""||i==null){ box.style.display="none"; return; }
+  var x=JOBSDATA[+i].f; box.style.display="block";
+  document.getElementById("dStart").value=d10(x.StartDate);
+  document.getElementById("dFinish").value=d10(x.FinishDate);
+  document.getElementById("dDatto").value=x.DattoLink||"";
+  document.getElementById("dPM").value=x.PMName||"";
+  document.getElementById("dGC").value=x.GC||"";
+  var yy=function(v){return v===true||v==="Yes"||v==="true";};
+  ["dCP","dPD"].forEach(function(id){ var cb=document.getElementById(id); cb.checked=yy(id==="dCP"?x.CertifiedPayroll:x.PerDiem); cb.disabled=false; });
+  
+  document.getElementById("dAddr").value=x.Address||"";
+  var t=laType(x.Title), cb=document.getElementById("dLA"), v=String(x.LookAheadRequired||"");
+  cb.disabled=(t==="S"); cb.checked=(t==="S")?false:(v?v==="Yes":laDefault(x.Title));
+  document.getElementById("dLAnote").textContent=t==="S"?"Service (S) jobs never need a look-ahead.":(v?"Set by the office.":"Default for "+(t==="A"?"A jobs: required":t+" jobs: not required")+" — check it if this job runs long enough to need one.");
+  var arch=isArch(x.Archive), ab=document.getElementById("dArchive");
+  ab.textContent=arch?"Un-archive job":"Archive job"; ab.style.background=arch?"#15803d":"#6b7280";
+  var pf=document.getElementById("pastFlag"), fin=d10(x.FinishDate);
+  if(!arch && fin && fin<todayISO()){ pf.style.display="block"; pf.textContent="⚠ Past finish date ("+fin+") — if this job is done, archive it."; } else { pf.style.display="none"; }
+  dmsg("","");
+}
+document.getElementById("dSave").onclick=async function(){
+  var i=document.getElementById("dJob").value; if(i==="") return;
+  var x=JOBSDATA[+i];
+  var sv=document.getElementById("dStart").value, fv=document.getElementById("dFinish").value;
+  var body={ StartDate:(sv?sv+"T12:00:00Z":null), FinishDate:(fv?fv+"T12:00:00Z":null), DattoLink:document.getElementById("dDatto").value.trim(), PMName:document.getElementById("dPM").value.trim(), GC:document.getElementById("dGC").value.trim(), Address:document.getElementById("dAddr").value.trim(), LookAheadRequired:(laType(x.f.Title)==="S"?"No":(document.getElementById("dLA").checked?"Yes":"No")) };
+  body.CertifiedPayroll=document.getElementById("dCP").checked?"Yes":"No"; body.PerDiem=document.getElementById("dPD").checked?"Yes":"No";
+  this.disabled=true;
+  try{ var token=await getToken();
+    var r=await fetch(GRAPH+LIST.jobs+"/items/"+x.id+"/fields",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!r.ok) throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,140));
+    dmsg("ok","Saved "+(x.f.Title||"")+"."); await loadJobDetails(); document.getElementById("dJob").value=i; fillDetails(i);
+  }catch(e){ dmsg("err","Save failed: "+(e.message||e)); }
+  this.disabled=false;
+};
+document.getElementById("dArchive").onclick=async function(){
+  var i=document.getElementById("dJob").value; if(i==="") return;
+  var x=JOBSDATA[+i], to=isArch(x.f.Archive)?"No":"Yes";
+  if(to==="Yes" && !confirm("Archive "+(x.f.Title||"")+"?\nIt drops off timecards, the manpower chart, and the task schedule. History stays, and you can un-archive anytime.")) return;
+  this.disabled=true;
+  try{ var token=await getToken();
+    var r=await fetch(GRAPH+LIST.jobs+"/items/"+x.id+"/fields",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({Archive:to})});
+    if(!r.ok) throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,140));
+    dmsg("ok",(x.f.Title||"")+(to==="Yes"?" archived.":" re-activated.")); await loadJobDetails(); document.getElementById("dJob").value=i; fillDetails(i);
+  }catch(e){ dmsg("err","Update failed: "+(e.message||e)); }
+  this.disabled=false;
+};
+
+/* ===== MANUAL ENTRY (Q/S/T standard codes) ===== */
+(function(){ var el=document.getElementById("genCodes"); if(el) el.innerHTML=GENERIC_PHASES.map(function(p){return '<span>'+p+'</span>';}).join(""); })();
+document.getElementById("manualBtn").onclick=function(){
+  var jn=(document.getElementById("mJobNo").value||"").trim();
+  var nm=(document.getElementById("mJobName").value||"").trim();
+  var mm=document.getElementById("manualMsg");
+  if(!jn||!nm){ mm.style.display="block"; mm.className="msg err"; mm.textContent="Enter both a job number and a job name."; return; }
+  var rows=GENERIC_PHASES.map(function(p){return {phase:p,pdesc:"",line:"",ldesc:"",budget:""};});
+  var jobs={}; jobs[jn]={name:nm, seen:{}, rows:rows};
+  PARSED=jobs;
+  mm.style.display="block"; mm.className="msg ok"; mm.textContent="Ready — review below, then load.";
+  renderPreview(jobs);
+  document.getElementById("previewCard").scrollIntoView({behavior:"smooth"});
+};
+</script>
+<script>
+/* ===== Job lists show NAME first, A–Z (e.g. "Epic Phase II · A26103") =====
+   Works on any <select> or <datalist> whose options are jobs. Values the page saves are unchanged:
+   a picked datalist entry is turned back into "A26103 Epic Phase II" before the page reads it. */
+(function(){
+  var NO="[A-Z]?\\d{2}[A-Z]?-?\\d{3,}";
+  var FWD=new RegExp("^("+NO+")(?:\\s*·\\s*|\\s+)(.+)$"), REV=new RegExp("^(.+?)\\s+·\\s+("+NO+")$");
+  function fl(t){ var m=FWD.exec(String(t||"").trim()); return m?{no:m[1],name:m[2].trim()}:null; }
+  function cmp(a,b){ return a.k.localeCompare(b.k,undefined,{sensitivity:"base",numeric:true}); }
+  function doSelect(sel){
+    var opts=Array.prototype.slice.call(sel.options), real=opts.filter(function(o){return o.value!=="";});
+    var jobs=real.filter(function(o){ return o.getAttribute("data-vmflip")||fl(o.textContent); });
+    if(jobs.length<2||jobs.length<real.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmflip");})) return;
+    var v=sel.value;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmflip")) return; if(!o.hasAttribute("value")) o.setAttribute("value",o.textContent); var f=fl(o.textContent); o.textContent=f.name+" · "+f.no; o.setAttribute("data-vmflip","1"); });
+    var items=jobs.map(function(o){return {o:o,k:o.textContent.toLowerCase()};}).sort(cmp);
+    items.forEach(function(it){ sel.appendChild(it.o); });
+    opts.filter(function(o){return jobs.indexOf(o)<0&&o.value!=="";}).forEach(function(o){ sel.appendChild(o); });
+    sel.value=v;
+  }
+  function doList(dl){
+    var opts=Array.prototype.slice.call(dl.options), jobs=opts.filter(function(o){ return o.getAttribute("data-vmorig")||fl(o.value); });
+    if(jobs.length<2||jobs.length<opts.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmorig");})) return;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmorig")) return; var f=fl(o.value); o.setAttribute("data-vmorig",o.value); o.value=f.name+" · "+f.no; });
+    jobs.map(function(o){return {o:o,k:o.value.toLowerCase()};}).sort(cmp).forEach(function(it){ dl.appendChild(it.o); });
+  }
+  var busy=false;
+  function scan(){ if(busy) return; busy=true; try{ document.querySelectorAll("select").forEach(doSelect); document.querySelectorAll("datalist").forEach(doList); }catch(e){} busy=false; }
+  function back(e){ var t=e.target; if(!t||t.tagName!=="INPUT"||!t.getAttribute("list")) return; var m=REV.exec(String(t.value||"").trim()); if(m) t.value=m[2]+" "+m[1]; }
+  document.addEventListener("input",back,true); document.addEventListener("change",back,true); document.addEventListener("focusout",back,true);
+  var tmr=null; new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(scan,30); }).observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState!=="loading") scan(); else document.addEventListener("DOMContentLoaded",scan);
+  window.vmJobScan=scan;
+})();
+</script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
