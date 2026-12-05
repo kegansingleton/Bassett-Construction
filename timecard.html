@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Bassett Construction — Daily Timecard</title>
 <style>
-:root{--vm:#c8102e;--vm2:#8b0c20;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--ok:#15803d;--okbg:#dcfce7;--warn:#b45309;--warnbg:#fef3c7}
+:root{--vm:#d7191f;--vm2:#8f0f14;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--ok:#15803d;--okbg:#dcfce7;--warn:#b45309;--warnbg:#fef3c7}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
 header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -345,7 +345,7 @@ function showFabNudge(list){
   var items=list.map(function(x){return '<li style="margin:4px 0"><b>'+esc(x.job)+'</b> &middot; '+esc(x.phase+" "+x.name)+'</li>';}).join("");
   var ov=document.createElement("div"); ov.id="fabNudge";
   ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px";
-  ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:430px;width:100%;padding:24px;text-align:center;font-family:inherit"><div style="font-size:34px">\ud83c\udfed</div><h2 style="margin:8px 0 4px;color:#8b0c20">Got shop production to log?</h2><p style="color:#6b7280;font-size:14px;margin:0 0 8px">You logged fab time on:</p><ul style="text-align:left;display:inline-block;margin:0 0 12px;font-size:14px">'+items+'</ul><p style="color:#6b7280;font-size:13px;margin:0 0 16px">Record the pounds / feet / count for these runs?</p><button id="fabYes" style="width:100%;font-size:16px;font-weight:700;border:none;border-radius:11px;padding:13px;background:#c8102e;color:#fff;cursor:pointer">Yes &mdash; log these runs &rarr;</button><button id="fabNo" style="width:100%;margin-top:8px;font-size:15px;font-weight:600;border:1.5px solid #e5e7eb;border-radius:11px;padding:12px;background:#fff;color:#1f2937;cursor:pointer">Not yet &mdash; I\'ll log it when it\'s done</button></div>';
+  ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:430px;width:100%;padding:24px;text-align:center;font-family:inherit"><div style="font-size:34px">\ud83c\udfed</div><h2 style="margin:8px 0 4px;color:#8f0f14">Got shop production to log?</h2><p style="color:#6b7280;font-size:14px;margin:0 0 8px">You logged fab time on:</p><ul style="text-align:left;display:inline-block;margin:0 0 12px;font-size:14px">'+items+'</ul><p style="color:#6b7280;font-size:13px;margin:0 0 16px">Record the pounds / feet / count for these runs?</p><button id="fabYes" style="width:100%;font-size:16px;font-weight:700;border:none;border-radius:11px;padding:13px;background:#d7191f;color:#fff;cursor:pointer">Yes &mdash; log these runs &rarr;</button><button id="fabNo" style="width:100%;margin-top:8px;font-size:15px;font-weight:600;border:1.5px solid #e5e7eb;border-radius:11px;padding:12px;background:#fff;color:#1f2937;cursor:pointer">Not yet &mdash; I\'ll log it when it\'s done</button></div>';
   document.body.appendChild(ov);
   document.getElementById("fabYes").onclick=function(){ window.location.href="/shopproduction.html"; };
   document.getElementById("fabNo").onclick=function(){ var e=document.getElementById("fabNudge"); if(e&&e.parentNode) e.parentNode.removeChild(e); };

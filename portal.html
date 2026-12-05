@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Bassett Construction — Employee Portal</title>
 <style>
-:root{--vm:#c8102e;--vm2:#8b0c20;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7}
+:root{--vm:#d7191f;--vm2:#8f0f14;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
 header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -18,7 +18,7 @@ header .who{font-size:12px;opacity:.9;margin-top:2px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}}
 .tile{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 16px;text-decoration:none;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.05);transition:.12s}
-.tile:hover{border-color:var(--vm);box-shadow:0 4px 14px rgba(200,16,46,.15);transform:translateY(-1px)}
+.tile:hover{border-color:var(--vm);box-shadow:0 4px 14px rgba(215,25,31,.15);transform:translateY(-1px)}
 .tile .ic{width:46px;height:46px;flex:0 0 auto;border-radius:12px;background:#fbe9ec;color:var(--vm);display:flex;align-items:center;justify-content:center;font-size:22px}
 .tile .tx b{display:block;font-size:16px;color:var(--vm2)}
 .tile .tx span{font-size:12.5px;color:var(--mut)}
@@ -233,7 +233,7 @@ function truthy(v){return v===true||v==="Yes"||v==="true";}
 function autoEmail(n){var p=String(n||"").trim().split(/\s+/).filter(Boolean);if(!p.length)return "";var fi=(p[0][0]||"").toLowerCase(),ln=p[p.length-1].toLowerCase().replace(/[^a-z0-9]/g,"");return (fi&&ln)?(fi+ln+"@"+APP.emailDomain):"";}
 function roleNote(t,fix){ var n=E("roleNote"); if(!n){ n=document.createElement("div"); n.id="roleNote"; n.style.cssText="background:#fef3c7;color:#92400e;border-radius:9px;padding:9px 12px;font-size:13px;margin:0 0 10px"; var a=E("app"); a.insertBefore(n,a.firstChild); }
   n.textContent=t;
-  if(fix){ var b=document.createElement("button"); b.textContent="Fix my access"; b.style.cssText="margin-left:10px;background:#8b0c20;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-weight:700;cursor:pointer";
+  if(fix){ var b=document.createElement("button"); b.textContent="Fix my access"; b.style.cssText="margin-left:10px;background:#8f0f14;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-weight:700;cursor:pointer";
     b.onclick=function(){ try{ sessionStorage.removeItem("vm_roles_try"); }catch(e){} msalInstance.acquireTokenRedirect({scopes:[GRAPH_SCOPE],account:fix,prompt:"consent"}); }; n.appendChild(b); } }
 var REDIR_TOKEN=null;   /* token handed back by a sign-in redirect — used directly so we don't depend on the silent call */
 function applyRoles(acct){

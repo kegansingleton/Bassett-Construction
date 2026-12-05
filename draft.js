@@ -12,9 +12,9 @@
   var css='#vmdBar{position:fixed;left:10px;bottom:10px;z-index:9000;display:none;align-items:center;gap:8px;background:#111827;color:#fff;border-radius:999px;padding:6px 6px 6px 12px;font:600 12.5px Segoe UI,Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}'+
     '#vmdBar button{background:#fff;color:#111827;border:0;border-radius:999px;padding:6px 10px;font:700 12px Segoe UI,Arial,sans-serif;cursor:pointer}'+
     '#vmdBar .ok{color:#86efac}'+
-    '#vmdAsk{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9001;width:calc(100% - 20px);max-width:460px;background:#fff;border:2px solid #8b0c20;border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px Segoe UI,Arial,sans-serif;color:#111827}'+
-    '#vmdAsk b{display:block;font-size:15.5px;color:#8b0c20;margin-bottom:3px}#vmdAsk .d{color:#4b5563;font-size:13px;margin-bottom:10px}'+
-    '#vmdAsk .r{display:flex;gap:8px}#vmdAsk button{flex:1;border-radius:10px;padding:11px;font:700 14px Segoe UI,Arial,sans-serif;cursor:pointer;border:1px solid #d1d5db;background:#fff;color:#111827}#vmdAsk button.p{background:#8b0c20;border-color:#8b0c20;color:#fff}'+
+    '#vmdAsk{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9001;width:calc(100% - 20px);max-width:460px;background:#fff;border:2px solid #8f0f14;border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px Segoe UI,Arial,sans-serif;color:#111827}'+
+    '#vmdAsk b{display:block;font-size:15.5px;color:#8f0f14;margin-bottom:3px}#vmdAsk .d{color:#4b5563;font-size:13px;margin-bottom:10px}'+
+    '#vmdAsk .r{display:flex;gap:8px}#vmdAsk button{flex:1;border-radius:10px;padding:11px;font:700 14px Segoe UI,Arial,sans-serif;cursor:pointer;border:1px solid #d1d5db;background:#fff;color:#111827}#vmdAsk button.p{background:#8f0f14;border-color:#8f0f14;color:#fff}'+
     '#vmdToast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:9002;background:#14532d;color:#fff;border-radius:10px;padding:10px 14px;font:600 13px Segoe UI,Arial,sans-serif;max-width:92%;text-align:center;display:none}'+
     '@media print{#vmdBar,#vmdAsk,#vmdToast{display:none!important}}';
   function ready(fn){ if(document.body) fn(); else document.addEventListener("DOMContentLoaded",fn); }

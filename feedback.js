@@ -43,7 +43,7 @@
     b.id="vmInstall"; b.setAttribute("data-html2canvas-ignore","1");
     b.innerHTML='<img src="/icon-192.png" width="44" height="44" style="border-radius:10px;flex:0 0 44px" alt=""><div style="flex:1"><b>Put Bassett on your home screen</b><div style="font-size:12.5px;color:#6b7280;margin-top:2px">'+
       (ios?'Tap the <b>Share</b> button <span style="font-size:15px">&#x2B06;&#xFE0E;</span> at the bottom of Safari, then <b>Add to Home Screen</b>.':'Opens like an app — full screen, faster on weak signal.')+'</div></div>'+
-      (ios?'':'<button id="vmInstGo" style="background:#c8102e;color:#fff;border:none;border-radius:9px;padding:10px 14px;font-weight:800;font-size:14px">Install</button>')+
+      (ios?'':'<button id="vmInstGo" style="background:#d7191f;color:#fff;border:none;border-radius:9px;padding:10px 14px;font-weight:800;font-size:14px">Install</button>')+
       '<button id="vmInstX" aria-label="Close" style="background:none;border:none;font-size:22px;color:#9ca3af;padding:0 2px">&times;</button>';
     document.body.appendChild(b);
     document.getElementById("vmInstX").onclick=function(){ try{ localStorage.setItem("vm_install_dismissed","1"); }catch(e){} b.remove(); };
@@ -70,10 +70,10 @@
     var CSS_DONE=false;
     function css(){ if(CSS_DONE) return; CSS_DONE=true; var st=document.createElement("style"); st.textContent=
       ".vmjs{position:relative}.vmjs input.vmjs-in{width:100%;box-sizing:border-box}"+
-      ".vmjs-list{position:absolute;left:0;right:0;top:100%;margin-top:3px;background:#fff;border:1.5px solid #c8102e;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);max-height:320px;overflow:auto;z-index:9985;display:none;font:15px -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2937}"+
+      ".vmjs-list{position:absolute;left:0;right:0;top:100%;margin-top:3px;background:#fff;border:1.5px solid #d7191f;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);max-height:320px;overflow:auto;z-index:9985;display:none;font:15px -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2937}"+
       ".vmjs-list.open{display:block}.vmjs-list div{padding:10px 12px;border-bottom:1px solid #f1f2f4;cursor:pointer}.vmjs-list div:last-child{border-bottom:none}"+
-      ".vmjs-list div.on,.vmjs-list div:hover{background:#fbe9ec}.vmjs-list div.sel{font-weight:800;color:#8b0c20}.vmjs-list .none{color:#6b7280;cursor:default;background:#fff!important}"+
-      ".vmjs-list b{color:#c8102e}";
+      ".vmjs-list div.on,.vmjs-list div:hover{background:#fbe9ec}.vmjs-list div.sel{font-weight:800;color:#8f0f14}.vmjs-list .none{color:#6b7280;cursor:default;background:#fff!important}"+
+      ".vmjs-list b{color:#d7191f}";
       document.head.appendChild(st); }
     function enhance(sel){
       css(); sel.dataset.vmjs="1";
@@ -169,19 +169,19 @@
   var shot="";
   ready(function(){
     if(/[?&]print=/.test(location.search)) return;
-    var btn=el("button","position:fixed;left:10px;bottom:88px;z-index:9990;background:rgba(139,12,32,.9);color:#fff;border:none;border-radius:18px;padding:7px 12px;font:700 12px -apple-system,Segoe UI,Roboto,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;opacity:.85","&#9873; Problem?");
+    var btn=el("button","position:fixed;left:10px;bottom:88px;z-index:9990;background:rgba(143,15,20,.9);color:#fff;border:none;border-radius:18px;padding:7px 12px;font:700 12px -apple-system,Segoe UI,Roboto,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;opacity:.85","&#9873; Problem?");
     btn.title="Report a problem with this page"; btn.setAttribute("data-html2canvas-ignore","1"); document.body.appendChild(btn);
     var ov=el("div","position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9995;display:none;padding:14px;overflow:auto;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif");
     ov.setAttribute("data-html2canvas-ignore","1");
     ov.innerHTML='<div style="background:#fff;max-width:480px;margin:30px auto;border-radius:12px;padding:16px;color:#1f2937">'+
-      '<div style="font-size:17px;font-weight:800;color:#8b0c20;margin-bottom:4px">Report a problem</div>'+
+      '<div style="font-size:17px;font-weight:800;color:#8f0f14;margin-bottom:4px">Report a problem</div>'+
       '<div style="font-size:12.5px;color:#6b7280;margin-bottom:8px">Tell us what went wrong. The page, your name, your device and a screenshot are sent automatically.</div>'+
       '<select id="vmfbCat" style="width:100%;padding:10px;font-size:15px;border:1.5px solid #9ca3af;border-radius:9px;margin-bottom:8px"><option>Something is broken / error</option><option>Can\'t find or pick something</option><option>Wrong info showing</option><option>Idea / request</option><option>Other</option></select>'+
       '<textarea id="vmfbTxt" rows="4" placeholder="What were you trying to do, and what happened?" style="width:100%;padding:10px;font-size:15px;border:1.5px solid #9ca3af;border-radius:9px;font-family:inherit;box-sizing:border-box"></textarea>'+
       '<label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin:8px 0;color:#1f2937;font-weight:600"><input type="checkbox" id="vmfbShot" checked style="width:18px;height:18px;flex:0 0 18px;margin:0;padding:0"> <span>Include a screenshot of the page</span></label>'+
       '<div id="vmfbPrev" style="display:none;margin:6px 0"><img id="vmfbImg" style="max-width:100%;max-height:160px;border:1px solid #e5e7eb;border-radius:8px"></div>'+
       '<div id="vmfbMsg" style="font-size:13.5px;margin:8px 0;display:none"></div>'+
-      '<div style="display:flex;gap:8px;margin-top:10px"><button id="vmfbCancel" style="flex:1;padding:11px;border-radius:9px;border:1.5px solid #c8102e;background:#fff;color:#c8102e;font-weight:800;cursor:pointer">Cancel</button><button id="vmfbSend" style="flex:1;padding:11px;border-radius:9px;border:none;background:#c8102e;color:#fff;font-weight:800;cursor:pointer">Send</button></div></div>';
+      '<div style="display:flex;gap:8px;margin-top:10px"><button id="vmfbCancel" style="flex:1;padding:11px;border-radius:9px;border:1.5px solid #d7191f;background:#fff;color:#d7191f;font-weight:800;cursor:pointer">Cancel</button><button id="vmfbSend" style="flex:1;padding:11px;border-radius:9px;border:none;background:#d7191f;color:#fff;font-weight:800;cursor:pointer">Send</button></div></div>';
     document.body.appendChild(ov);
     function $(id){ return document.getElementById(id); }
     function msg(t,ok){ var m=$("vmfbMsg"); m.style.display="block"; m.style.color=ok?"#15803d":"#b91c1c"; m.textContent=t; }
