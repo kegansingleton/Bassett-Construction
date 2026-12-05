@@ -4,7 +4,7 @@
               sign:{name, label, certified, img}, foot})
    A value may be a string, number, array (joined with ", ") or {html:"..."} for trusted markup. Empty values are skipped. */
 (function(){
-  var RED="#12304d";
+  var RED="#8b0c20";
   function esc(x){ return String(x==null?"":x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function empty(v){ return v==null||v===""||(Array.isArray(v)&&!v.length)||(v&&typeof v==="object"&&!Array.isArray(v)&&!v.html); }
   function val(v){

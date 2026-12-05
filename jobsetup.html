@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bassett Construction — Job Setup</title>
 <style>
-:root{--vm:#1f4e79;--vm2:#12304d;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--ok:#15803d;--okbg:#dcfce7}
+:root{--vm:#c8102e;--vm2:#8b0c20;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--ok:#15803d;--okbg:#dcfce7}
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:14px 16px;position:sticky;top:0;z-index:10;box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -22,13 +22,13 @@ input[type=text]{width:100%;padding:11px;font-size:16px;border:1px solid var(--l
 .codes span{background:#f3f4f6;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--ink)}
 .or{text-align:center;color:var(--mut);font-size:13px;font-weight:600;margin:2px 0}
 .drop{border:2px dashed var(--vm);border-radius:12px;padding:34px 18px;text-align:center;background:#fff7f6;cursor:pointer;transition:.15s}
-.drop.drag{background:#e8f0f8}
+.drop.drag{background:#fbe9ec}
 .drop b{color:var(--vm2)}
 .drop input{display:none}
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eef0f2}
 th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
-.pill{display:inline-block;background:#e8f0f8;color:var(--vm2);border:1px solid #f5c6c2;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;margin:2px}
+.pill{display:inline-block;background:#fbe9ec;color:var(--vm2);border:1px solid #f5c6c2;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;margin:2px}
 .stat{display:flex;gap:22px;flex-wrap:wrap;margin:10px 0}
 .stat div b{display:block;font-size:22px;color:var(--vm2)}
 .stat div span{font-size:12px;color:var(--mut)}
@@ -176,7 +176,7 @@ async function afterLogin(acct){
   document.getElementById("gate").style.display="none";
   JS_ADMIN=await isAdminUser(em);
   var ok=(NAMED_PM.indexOf(em)>-1)||JS_ADMIN;
-  if(!ok){ document.body.innerHTML='<div style="max-width:440px;margin:60px auto;text-align:center;font-family:-apple-system,Segoe UI,sans-serif;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:30px"><h2 style="color:#12304d">Not authorized</h2><p>Job Setup is limited to Project Managers and admins. Signed in as <b>'+esc(em)+'</b>.</p></div>'; return; }
+  if(!ok){ document.body.innerHTML='<div style="max-width:440px;margin:60px auto;text-align:center;font-family:-apple-system,Segoe UI,sans-serif;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:30px"><h2 style="color:#8b0c20">Not authorized</h2><p>Job Setup is limited to Project Managers and admins. Signed in as <b>'+esc(em)+'</b>.</p></div>'; return; }
   document.getElementById("app").style.display="block";
   document.getElementById("who").textContent=loginName;
   loadJobDetails();
