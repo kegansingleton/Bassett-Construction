@@ -7,11 +7,11 @@ window.APP = {
   emailDomain: "bassettconstruction.net",
 
   /* Azure → App registrations → Bassett Portal → Overview */
-  tenantId: "PASTE-DIRECTORY-TENANT-ID",
-  clientId: "PASTE-APPLICATION-CLIENT-ID",
+  tenantId: "7643d540-d645-4db3-8fa0-2b7cda58f1c3",
+  clientId: "e3424491-7641-49c5-b45f-0bc0b697f082",
 
-  /* SharePoint site that holds the portal lists, written as  host:/sites/SiteName:  */
-  site: "bassettconstruction.sharepoint.com:/sites/Portal:",
+  /* SharePoint site that holds the portal lists (bassettconstruction.sharepoint.com/sites/Portal) */
+  site: "bassettconstruction.sharepoint.com,e5756065-b3f7-4e7d-9c91-d6a9141ede40,2b596060-eb59-42eb-9644-1b09905d012c",
 
   /* Mailbox the report emails come from / go to */
   reportsTo: "reports@bassettconstruction.net",
