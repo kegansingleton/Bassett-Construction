@@ -151,3 +151,25 @@
   .gc .stack .empty{justify-content:center}
 }
 @media print{.gc .gh,.gc .gn,.gc .bar1,.gc #gc-act{display:none}.gc{background:#fff}.gc .report{border:0;padding:0}}
+.gc .jobpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:12px}
+.gc .jobpick .btn{text-align:left;min-height:56px;font-weight:400}
+.gc .bar1 select{min-width:260px}
+/* QR sign */
+.qrwrap{position:fixed;inset:0;z-index:50;background:rgba(15,20,30,.55);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;overflow:auto}
+.qrsign{background:#fff;border-radius:14px;padding:28px 32px;text-align:center;max-width:460px;width:100%;border-top:8px solid #d7191f}
+.qrsign>img{height:56px;margin:0 auto 10px}
+.qrsign .qrbox img{width:280px;height:280px}
+.qrsign h2{font-size:34px;margin:4px 0;color:#1c2230}
+.qrsign .qrjob{font-size:18px;font-weight:700;color:#8f0f14;margin-bottom:16px}
+.qrsign .qrbox{display:flex;justify-content:center;margin:0 auto 14px;min-height:280px}
+.qrsign p{margin:6px 0;color:#1c2230;font-size:16px}
+.qrsign .qrurl{font-size:12px;color:#5d6675;word-break:break-all}
+@media print{
+  body.gc-printing>*:not(#gc-qrwrap){display:none!important}
+  body.gc-printing #gc-qrwrap{position:static;background:none;padding:0}
+  body.gc-printing .qrbtns{display:none}
+  body.gc-printing .qrsign{border:0;max-width:none;padding-top:40px}
+  body.gc-printing .qrsign h2{font-size:56px}
+  body.gc-printing .qrsign .qrjob{font-size:26px}
+  body.gc-printing .qrsign p{font-size:20px}
+}

@@ -345,6 +345,7 @@ function render() {
   main.innerHTML = '<div class="mh"><div><h1>' + esc(m.title) + '</h1><p class="mut">' + esc(m.blurb || "") + '</p></div><div id="gc-act"></div></div><div id="gc-body"><p class="mut">Loading…</p></div>';
   var need = ["jobs", "subs", "employees"].concat(m.list ? [S.mod] : [], S.mod === "gcdaily" ? ["gate"] : []);
   Promise.all(need.map(store.load)).then(function () {
+    var sel = E("gc-job"); if (sel) sel.innerHTML = '<option value="">All jobs</option>' + (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; }).sort(by("JobNo")).map(function (j) { return '<option value="' + esc(j.JobNo) + '"' + (j.JobNo === S.job ? " selected" : "") + ">" + esc(j.JobNo + " " + j.JobName) + "</option>"; }).join("");
     if (S.view === "form") return form(m, S.rec);
     if (S.view === "detail" && VIEWS[m.custom + "Detail"]) return VIEWS[m.custom + "Detail"](m, S.rec);
     (VIEWS[m.custom] || listView)(m);
@@ -665,15 +666,48 @@ VIEWS.gcdailyDetail = function (m, r) {
 };
 
 VIEWS.gate = function (m) {
-  var job = S.job || ((S.data.jobs || [])[0] || {}).JobNo || "";
+  var job = S.job;
+  if (!job) {
+    /* no job picked yet: the kiosk is always for one job, so ask which */
+    var js = (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; }).sort(by("JobNo"));
+    E("gc-act").innerHTML = "";
+    E("gc-body").innerHTML = '<div class="card"><h2 class="h2" style="margin-top:0">Which job is this sign-in for?</h2><p class="mut">Pick the job once; the tablet stays on it. You can also open a job\'s sign-in directly with its own link or QR code.</p><div class="jobpick">' +
+      js.map(function (j) { return '<button class="btn ghost" data-job="' + esc(j.JobNo) + '"><b>' + esc(j.JobNo) + "</b> " + esc(j.JobName) + "</button>"; }).join("") + "</div></div>";
+    ROOT.querySelectorAll("[data-job]").forEach(function (b) { b.onclick = function () { S.job = b.getAttribute("data-job"); render(); }; });
+    return;
+  }
   var on = (S.data.gate || []).filter(function (v) { return v.JobNo === job && String(v.VisitDate).slice(0, 10) === T0; });
-  E("gc-act").innerHTML = "";
+  E("gc-act").innerHTML = '<button class="btn ghost" id="gc-qr">QR code for this job</button>';
+  E("gc-qr").onclick = function () { qrSign(job); };
   E("gc-body").innerHTML = '<div class="kiosk"><div class="kin"><h2 class="h2">Sign in to ' + esc(jobName(job)) + '</h2><form id="kf"><label><span>Your name</span><input name="PersonName" required autocomplete="off"></label><label><span>Company</span><input name="Company" list="kco" required autocomplete="off"><datalist id="kco">' + (S.data.subs || []).map(function (s) { return "<option>" + esc(s.Company) + "</option>"; }).join("") + '</datalist></label><label><span>Phone</span><input name="Phone" inputmode="tel"></label><label class="ck"><input type="checkbox" name="Orientation" required> I have completed site orientation and will wear required PPE.</label><button class="btn big">Sign in</button><span id="gc-msg" class="mut"></span></form></div>' +
     '<div class="kon"><h2 class="h2">On site now · ' + on.filter(function (v) { return !v.TimeOut; }).length + '</h2><ul class="lst">' + on.map(function (v) { return "<li><span><b>" + esc(v.PersonName) + "</b> " + esc(v.Company) + '<br><span class="mut sm">In ' + esc(v.TimeIn) + (v.TimeOut ? " · out " + esc(v.TimeOut) : "") + "</span></span>" + (v.TimeOut ? "" : '<button class="btn ghost sm" data-out="' + esc(v.id) + '">Sign out</button>') + "</li>"; }).join("") + "</ul></div></div>";
   var tm = function () { return new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
   E("kf").onsubmit = async function (e) { e.preventDefault(); var F = this; await store.save("gate", { JobNo: job, VisitDate: T0, PersonName: F.PersonName.value, Company: F.Company.value, Phone: F.Phone.value, TimeIn: tm(), TimeOut: "", Orientation: "Yes" }); render(); };
   ROOT.querySelectorAll("[data-out]").forEach(function (b) { b.onclick = async function () { var v = on.find(function (x) { return x.id === b.getAttribute("data-out"); }); v.TimeOut = tm(); await store.save("gate", v); render(); }; });
 };
+
+/* ---------- QR sign for a job's gate sign-in (show on screen or print and post at the gate) ---------- */
+function gateLink(job) { return (S.demo ? "https://portal.bassettconstruction.net" : location.origin) + "/gc.html#gate?job=" + encodeURIComponent(job); }
+function loadQR() {
+  return window.QRCode ? Promise.resolve() : new Promise(function (ok, no) {
+    var sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    sc.onload = ok; sc.onerror = function () { no(new Error("QR library did not load")); }; document.head.appendChild(sc);
+  });
+}
+function qrSign(job) {
+  var link = gateLink(job), old = document.getElementById("gc-qrwrap"); if (old) old.remove();
+  var w = document.createElement("div"); w.id = "gc-qrwrap"; w.className = "gc qrwrap";
+  w.innerHTML = '<div class="qrsign"><img src="' + (GC.logo || "logo.png") + '" alt="Bassett Construction"><h2>Sign in here</h2><div class="qrjob">' + esc(job + " · " + jobName(job)) + '</div><div id="gc-qrbox" class="qrbox"></div>' +
+    '<p>Scan with your phone camera to sign in and out of this jobsite.</p><p class="qrurl">' + esc(link) + '</p></div>' +
+    '<div class="qrbtns"><button class="btn" id="gc-qrprint">Print sign</button> <button class="btn ghost" id="gc-qrclose">Close</button></div>';
+  document.body.appendChild(w);
+  w.querySelector("#gc-qrclose").onclick = function () { w.remove(); };
+  w.onclick = function (e) { if (e.target === w) w.remove(); };
+  w.querySelector("#gc-qrprint").onclick = function () { document.body.classList.add("gc-printing"); try { window.print(); } catch (e) {} setTimeout(function () { document.body.classList.remove("gc-printing"); }, 500); };
+  loadQR().then(function () { new QRCode(document.getElementById("gc-qrbox"), { text: link, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.M }); })
+    .catch(function (e) { document.getElementById("gc-qrbox").innerHTML = '<p class="err">' + esc(e.message) + "</p>"; });
+}
+GC.qrSign = qrSign;
 
 /* ---------- website feed: jobs marked "Show on website" → projects.json ---------- */
 GC.projectsJson = function (jobs) {
@@ -720,7 +754,9 @@ async function boot() { render(); }
 GC.mount = async function (el, o) {
   o = o || {}; ROOT = el; GC.logo = o.logo; GC.useHash = !!o.hash; GC.scroll = !!o.scroll;
   S.demo = !!o.demo || !window.APP || !APP.clientId || /[?&]demo/.test(location.search);
-  S.mod = o.start || (o.hash && location.hash.slice(1)) || "dashboard"; S.view = "list"; S.rec = null; S.role = o.role || "owner";
+  var h = (o.hash && location.hash.slice(1)) || "", hq = h.split("?");
+  S.mod = o.start || hq[0] || "dashboard"; S.view = "list"; S.rec = null;
+  if (hq[1]) { var mj = /(?:^|&)job=([^&]*)/.exec(hq[1]); if (mj) S.job = decodeURIComponent(mj[1]); } S.role = o.role || "owner";
   if (S.demo) { S.me = DEMO_ME[S.role]; return boot(); }
   ROOT.innerHTML = '<p class="mut" style="padding:24px">Signing in…</p>';
   try { if (await realSignIn()) boot(); } catch (e) { ROOT.innerHTML = '<p class="err" style="padding:24px">' + esc(e.message) + "</p>"; }
