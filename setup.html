@@ -41,7 +41,7 @@ pre{white-space:pre-wrap;font-size:12px;background:#f8fafc;border:1px solid var(
 /* T = single line text, M = multi line, N = number, B = yes/no, Do = date only, Dt = date+time, C… = choice.
    A * after the type indexes the column (needed for the filters the pages run). */
 var SCHEMA = {
- employees:["EmployeeNumber~T","EmployeeName~T","Active~T","OfficeStaff~CYes/No","Foreman~CYes/No","LoginEmail~T*","ShopAccess~CYes/No","Admin~CYes/No","PM~CYes/No","Owner~CYes/No","ServiceTech~CYes/No","Trade~CCarpenter/Laborer/Concrete/Operator/Superintendent/Office/Other"],
+ employees:["EmployeeNumber~T","EmployeeName~T","Active~T","OfficeStaff~CYes/No","Foreman~CYes/No","LoginEmail~T*","ShopAccess~CYes/No","Admin~CYes/No","PM~CYes/No","Owner~CYes/No","ServiceTech~CYes/No","Laborer~CYes/No","Trade~CCarpenter/Laborer/Concrete/Operator/Superintendent/Office/Other"],
  jobs:["JobNo~T","JobName~T","Active~T","StartDate~Do","FinishDate~Do","DattoLink~T","PMName~T","GC~T","Address~T","Archive~CYes/No","LookAheadRequired~T","CertifiedPayroll~CYes/No","PerDiem~CYes/No"],
  jobtasks:["JobNo~T*","JobName~T","PhaseCode~T","PhaseDesc~T","LineNum~T","LineDesc~T","BudgetHours~N","Active~T","PercentComplete~N","AdjustHours~N"],
  timecards:["WorkDate~Dt*","WorkDateText~T","EmployeeNumber~T","EmployeeName~T","PayType~T","JobNo~T","JobName~T","PhaseCode~T","LineNum~T","Hours~N","Foreman~T","ForemanEmail~T*","BatchId~T","SubmittedAt~T","Overtime~B"],

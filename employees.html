@@ -86,8 +86,8 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
       <div style="flex:1;min-width:110px"><div class="mut" style="margin-bottom:3px">Emp #</div><input id="addNum" placeholder="Number"></div>
       <div style="flex:2;min-width:160px"><div class="mut" style="margin-bottom:3px">Name</div><input id="addName" placeholder="Last, First"></div>
       <label style="display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;padding-bottom:10px"><input type="checkbox" id="addOffice" style="width:auto"> Office staff</label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;padding-bottom:10px"><input type="checkbox" id="addForeman" style="width:auto"> Foreman</label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;padding-bottom:10px"><input type="checkbox" id="addShop" style="width:auto"> Shop access</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;padding-bottom:10px"><input type="checkbox" id="addForeman" style="width:auto"> Superintendent</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;padding-bottom:10px"><input type="checkbox" id="addShop" style="width:auto"> Laborer</label>
       <button class="addbtn" id="addEmpBtn">+ Add employee</button>
     </div>
     <input id="rosterFilter" placeholder="Filter by name or number…">
@@ -97,7 +97,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
 
   <div class="card">
     <h2>Refresh the crew list from Vista</h2>
-    <p class="help">Export the <b>PR Employee List (Active Only)</b> from Vista as a CSV and drop it below. New hires are added, name changes are updated, and anyone no longer on the list is marked <b>Inactive</b> (not deleted). Foreman, Shop, Admin and Office checkboxes and login emails on existing employees are <b>never changed</b> by an upload. Past timecards keep their names.</p>
+    <p class="help">Export the <b>PR Employee List (Active Only)</b> from Vista as a CSV and drop it below. New hires are added, name changes are updated, and anyone no longer on the list is marked <b>Inactive</b> (not deleted). Superintendent, Laborer, PM, Admin and Office checkboxes and login emails on existing employees are <b>never changed</b> by an upload. Past timecards keep their names.</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".csv,text/csv">
       <div><b>Drop the Vista employee CSV here</b><br><span class="mut">or tap to choose a file</span></div>
@@ -173,10 +173,10 @@ function escA(s){ return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/<
 async function loadRoster(){
   try{
     var token=await getToken();
-    var url=GRAPH+EMP_LIST+"/items?$expand=fields($select=EmployeeNumber,EmployeeName,Active,OfficeStaff,Foreman,LoginEmail,ShopAccess,Admin,PM,Owner,ServiceTech)&$top=999";
+    var url=GRAPH+EMP_LIST+"/items?$expand=fields($select=EmployeeNumber,EmployeeName,Active,OfficeStaff,Foreman,Laborer,LoginEmail,ShopAccess,Admin,PM,Owner,ServiceTech)&$top=999";
     var out=[], raw=[];
     while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json();}); if(j.error)throw new Error(j.error.message);
-      (j.value||[]).forEach(function(it){ if(it.fields){ raw.push(it.fields); var yy=function(v){return v===true||v==="Yes"||v==="true";}; out.push({pm:yy(it.fields.PM),owner:yy(it.fields.Owner),svc:yy(it.fields.ServiceTech),id:it.id,num:it.fields.EmployeeNumber||"",name:it.fields.EmployeeName||"",active:(it.fields.Active||"Yes"),office:(it.fields.OfficeStaff===true||it.fields.OfficeStaff==="Yes"||it.fields.OfficeStaff==="true"),foreman:(it.fields.Foreman===true||it.fields.Foreman==="Yes"||it.fields.Foreman==="true"),email:(it.fields.LoginEmail||""),shop:(it.fields.ShopAccess===true||it.fields.ShopAccess==="Yes"||it.fields.ShopAccess==="true"),admin:(it.fields.Admin===true||it.fields.Admin==="Yes"||it.fields.Admin==="true")}); } });
+      (j.value||[]).forEach(function(it){ if(it.fields){ raw.push(it.fields); var yy=function(v){return v===true||v==="Yes"||v==="true";}; out.push({pm:yy(it.fields.PM),owner:yy(it.fields.Owner),svc:yy(it.fields.ServiceTech),id:it.id,num:it.fields.EmployeeNumber||"",name:it.fields.EmployeeName||"",active:(it.fields.Active||"Yes"),office:(it.fields.OfficeStaff===true||it.fields.OfficeStaff==="Yes"||it.fields.OfficeStaff==="true"),foreman:(it.fields.Foreman===true||it.fields.Foreman==="Yes"||it.fields.Foreman==="true"),laborer:(it.fields.Laborer==="Yes"),email:(it.fields.LoginEmail||""),shop:(it.fields.ShopAccess===true||it.fields.ShopAccess==="Yes"||it.fields.ShopAccess==="true"),admin:(it.fields.Admin===true||it.fields.Admin==="Yes"||it.fields.Admin==="true")}); } });
       url=j["@odata.nextLink"]||null;
     }
     out.sort(function(a,b){ return ((parseInt(a.num)||0)-(parseInt(b.num)||0)) || String(a.name).localeCompare(String(b.name)); });
@@ -194,8 +194,8 @@ function renderRoster(){
   var list=ROSTER.filter(function(e){ return !q || (e.num+" "+e.name).toLowerCase().indexOf(q)>-1; });
   var active=ROSTER.filter(function(e){return e.active!=="No";}).length;
   document.getElementById("rosterStat").innerHTML='<div><b>'+active+'</b><span>Active</span></div><div><b>'+ROSTER.length+'</b><span>Total on file</span></div>';
-  var h='<tr><th>Emp #</th><th>Name</th><th>Status</th><th>Type</th><th title="Owes daily logs, timecards, look-aheads">Foreman</th><th title="Project manager">PM</th><th title="Service technician">Service</th><th title="Shop pages">Shop</th><th title="Office admin pages">Admin</th><th title="Owner: bids, everything">Owner</th><th>Login email</th><th style="text-align:right">Actions</th></tr>';
-  if(!list.length){ h+='<tr><td colspan="12" class="mut">No matches.</td></tr>'; }
+  var h='<tr><th>Emp #</th><th>Name</th><th>Status</th><th>Type</th><th title="Runs the job: daily reports, gate, punch, timecards">Superintendent</th><th title="Field laborer">Laborer</th><th title="Project manager">PM</th><th title="Office admin pages">Admin</th><th title="Owner: bids, everything">Owner</th><th>Login email</th><th style="text-align:right">Actions</th></tr>';
+  if(!list.length){ h+='<tr><td colspan="11" class="mut">No matches.</td></tr>'; }
   var cb=function(e,flag,on,locked){ return '<td style="text-align:center"><input type="checkbox" class="rolecb" data-flag="'+flag+'"'+(on?" checked":"")+(locked?" disabled title=\"Only an owner can change this\"":"")+' style="width:18px;height:18px;margin:0"></td>'; };
   list.forEach(function(e){
     var badge = e.active==="No" ? '<span style="color:#b91c1c;font-weight:600">Inactive</span>' : '<span style="color:#15803d;font-weight:600">Active</span>';
@@ -204,7 +204,7 @@ function renderRoster(){
     var shopBadge = e.shop ? '<span style="color:#c8932a;font-weight:700">Shop</span>' : '<span class="mut">—</span>';
     var adminBadge = e.admin ? '<span style="color:#8f0f14;font-weight:800">Admin</span>' : '<span class="mut">—</span>';
     var emailCell = e.email ? esc(e.email) : '<span class="mut" title="auto-generated from name — Edit to confirm">'+esc(autoEmail(e.name))+'</span>';
-    h+='<tr data-id="'+e.id+'"><td class="c-num">'+esc(e.num)+'</td><td class="c-name">'+esc(e.name)+'</td><td>'+badge+'</td><td>'+typeBadge+'</td>'+cb(e,"Foreman",e.foreman)+cb(e,"PM",e.pm)+cb(e,"ServiceTech",e.svc)+cb(e,"ShopAccess",e.shop)+cb(e,"Admin",e.admin,!isSuper)+cb(e,"Owner",e.owner,!isSuper)+'<td class="c-email" style="font-size:12px">'+emailCell+'</td>'+
+    h+='<tr data-id="'+e.id+'"><td class="c-num">'+esc(e.num)+'</td><td class="c-name">'+esc(e.name)+'</td><td>'+badge+'</td><td>'+typeBadge+'</td>'+cb(e,"Foreman",e.foreman)+cb(e,"Laborer",e.laborer)+cb(e,"PM",e.pm)+cb(e,"Admin",e.admin,!isSuper)+cb(e,"Owner",e.owner,!isSuper)+'<td class="c-email" style="font-size:12px">'+emailCell+'</td>'+
        '<td style="text-align:right"><div class="acts"><button class="mini" data-act="edit">Edit</button> '+
        '<button class="mini" data-act="office">'+(e.office?"Make Field":"Make Office")+'</button> '+
        '<button class="mini" data-act="toggle">'+(e.active==="No"?"Activate":"Deactivate")+'</button> '+
@@ -227,7 +227,7 @@ document.getElementById("addEmpBtn").onclick=async function(){
     var office=document.getElementById("addOffice").checked?"Yes":"No";
     var foreman=document.getElementById("addForeman").checked?"Yes":"No";
     var shop=document.getElementById("addShop").checked?"Yes":"No";
-    var r=await fetch(GRAPH+EMP_LIST+"/items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:{Title:num,EmployeeNumber:num,EmployeeName:name,Active:"Yes",OfficeStaff:office,Foreman:foreman,ShopAccess:shop,LoginEmail:autoEmail(name)}})});
+    var r=await fetch(GRAPH+EMP_LIST+"/items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:{Title:num,EmployeeNumber:num,EmployeeName:name,Active:"Yes",OfficeStaff:office,Foreman:foreman,Laborer:shop,LoginEmail:(foreman==="Yes"||office==="Yes"?autoEmail(name):"")}})});
     if(!r.ok) throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,140));
     document.getElementById("addNum").value=""; document.getElementById("addName").value=""; document.getElementById("addOffice").checked=false; document.getElementById("addForeman").checked=false; document.getElementById("addShop").checked=false;
     rMsg("ok","Added "+name+"."); loadRoster();
@@ -253,7 +253,7 @@ async function toggleEmp(id){
   }catch(err){ rMsg("err","Update failed: "+err.message); }
 }
 /* one checkbox = one role. Owner and Admin are owners-only. Turning a role on fills a blank login email from the name. */
-var FLAG_NAME={Foreman:"Foreman",PM:"PM",ServiceTech:"Service tech",ShopAccess:"Shop",Admin:"Admin",Owner:"Owner"};
+var FLAG_NAME={Foreman:"Superintendent",Laborer:"Laborer",PM:"PM",Admin:"Admin",Owner:"Owner"};
 async function setFlag(id,flag,on,box){
   var e=ROSTER.filter(function(x){return x.id===id;})[0]; if(!e) return;
   if((flag==="Admin"||flag==="Owner")&&!isSuper){ box.checked=!on; rMsg("err","Only an owner can change "+FLAG_NAME[flag]+"."); return; }
@@ -263,10 +263,10 @@ async function setFlag(id,flag,on,box){
   try{ var token=await getToken();
     var r=await fetch(GRAPH+EMP_LIST+"/items/"+id+"/fields",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
     if(!r.ok) throw new Error("HTTP "+r.status);
-    rMsg("ok",e.name+(on?" is now ":" is no longer ")+(flag==="Admin"||flag==="Owner"?"an ":"a ")+FLAG_NAME[flag]+"."+(flag==="Foreman"&&on?" They now owe daily logs & look-aheads.":"")); loadRoster();
+    rMsg("ok",e.name+(on?" is now ":" is no longer ")+(flag==="Admin"||flag==="Owner"?"an ":"a ")+FLAG_NAME[flag]+"."+(flag==="Foreman"&&on?" They now owe daily reports.":"")); loadRoster();
   }catch(er){ box.checked=!on; box.disabled=false; rMsg("err","Couldn't save: "+er.message); } }
 async function toggleAdmin(id){
-  if(!isSuper){ rMsg("err","Only Kegan or Bill can change admin rights."); return; }
+  if(!isSuper){ rMsg("err","Only an owner can change admin rights."); return; }
   var e=ROSTER.filter(function(x){return x.id===id;})[0]; if(!e) return;
   var to=e.admin?"No":"Yes", body={Admin:to};
   if(to==="Yes" && !e.email){ body.LoginEmail=autoEmail(e.name); }
@@ -293,7 +293,7 @@ async function toggleForeman(id){
   try{ var token=await getToken();
     var r=await fetch(GRAPH+EMP_LIST+"/items/"+id+"/fields",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
     if(!r.ok) throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,120));
-    rMsg("ok",e.name+(to==="Yes"?" is now a Foreman — owes daily logs & look-aheads":" removed from Foremen")+"."); loadRoster();
+    rMsg("ok",e.name+(to==="Yes"?" is now a Superintendent — owes daily reports":" removed from Foremen")+"."); loadRoster();
   }catch(err){ rMsg("err","Update failed: "+err.message); }
 }
 async function toggleOffice(id){
