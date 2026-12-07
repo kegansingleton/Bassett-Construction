@@ -8,7 +8,7 @@
   var DEF={owners:(APP.owners||[]).slice(),pms:(APP.pms||[]).slice(),svc:(APP.svc||[]).slice()};
   var c=null; try{ c=JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){}
   function pick(k){ return (c&&Array.isArray(c[k])&&c[k].length)?c[k].slice():DEF[k].slice(); }
-  var R={owners:pick("owners"), pms:pick("pms"), svc:(c&&Array.isArray(c.svc))?c.svc.slice():DEF.svc.slice()};
+  var R={owners:pick("owners").concat(DEF.owners.map(function(x){return String(x).toLowerCase();})).filter(function(x,i,arr){return arr.indexOf(x)===i;}), pms:pick("pms"), svc:(c&&Array.isArray(c.svc))?c.svc.slice():DEF.svc.slice()};
   R.isOwner=function(e){ return R.owners.indexOf(String(e||"").toLowerCase())>-1; };
   R.isPM=function(e){ return R.pms.indexOf(String(e||"").toLowerCase())>-1; };
   R.isSvc=function(e){ return R.svc.indexOf(String(e||"").toLowerCase())>-1; };
