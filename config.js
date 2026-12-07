@@ -22,7 +22,7 @@ window.APP = {
   svc: [],
 
   /* Portal menu: Vision-built tools that ship with Bassett */
-  tools: ["timecard", "mysubs", "curjobs", "jobsetup", "tcadmin", "phasecodes"],
+  tools: ["timecard", "mysubs", "curjobs", "jobsetup", "tcadmin", "phasecodes", "actions", "mytasks"],
 
   /* CM/GC tools (gc.html). gc.html also checks each person's role itself. */
   extraTools: {
@@ -39,19 +39,20 @@ window.APP = {
     subs:      { h: "/gc.html#subs",       i: "&#127959;", n: "Subcontractors",     s: "Directory and insurance" },
     fleet:     { h: "/gc.html#fleet",      i: "&#128665;", n: "Fleet & Equipment",  s: "Units, renewals, service" },
     employees: { h: "/employees.html",     i: "&#128100;", n: "Employee Setup",     s: "Drop the Vista CSV, set roles" },
+    mytasks:   { h: "/mytasks.html",       i: "&#128204;", n: "My Items",           s: "Everything assigned to you" },
     webjobs:   { h: "/gc.html#jobs",       i: "&#127760;", n: "Jobs & Website",     s: "Publish projects to the site" }
   },
   sections: [
     ["Field", ["timecard", "gcdaily", "punch", "schedule", "gate", "mysubs"]],
-    ["Project", ["rfis", "submittals", "changes", "meetings", "curjobs"]],
+    ["Project", ["actions", "mytasks", "rfis", "submittals", "changes", "meetings", "curjobs"]],
     ["Management", ["dashboard", "compliance"]],
     ["Office setup", ["employees", "tcadmin", "jobsetup", "phasecodes", "subs", "fleet", "webjobs"]]
   ],
   myday: {
-    owner:   { t: "Owner",   k: ["dashboard", "compliance", "changes", "rfis", "schedule", "subs"] },
-    office:  { t: "Office",  k: ["tcadmin", "employees", "subs", "fleet", "compliance", "timecard"] },
-    pm:      { t: "PM",      k: ["schedule", "rfis", "submittals", "changes", "meetings", "punch"] },
-    foreman: { t: "Super",   k: ["gcdaily", "timecard", "gate", "punch", "schedule", "rfis"] }
+    owner:   { t: "Owner",   k: ["dashboard", "mytasks", "actions", "compliance", "changes", "schedule"] },
+    office:  { t: "Office",  k: ["tcadmin", "mytasks", "employees", "subs", "compliance", "actions"] },
+    pm:      { t: "PM",      k: ["mytasks", "actions", "schedule", "rfis", "changes", "meetings"] },
+    foreman: { t: "Super",   k: ["gcdaily", "timecard", "mytasks", "gate", "punch", "schedule"] }
   },
 
   /* SharePoint list names (create the lists with exactly these names) */
