@@ -151,7 +151,7 @@ var GBATCH="https://graph.microsoft.com/v1.0/$batch";
 var SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
 var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
 // Standard phase codes applied to Q / S / T jobs (no line codes). Editable in SharePoint per job.
-var GENERIC_PHASES=["1110","1115","1151","1211","1210","1310","1335","1600","1620","1670","1710","1720","1735","1740","1745","1770","1790","1800"];
+var GENERIC_PHASES=[];
 
 var msalApp=new msal.PublicClientApplication(MSAL_CONFIG);
 var account=null, loginName="";
@@ -215,6 +215,20 @@ function hrs(v){ var n=parseFloat(String(v==null?"":v).replace(/[^0-9.\-]/g,""))
 
 /* ===== EXTRACT job/phase/line from Viewpoint export ===== */
 function extract(rows){
+  if(rows.length && String(rows[0][0]||"").indexOf("JC Cost Type Phases")===0){
+    var J={};
+    rows.forEach(function(r){
+      if(!/^1\s/.test(String(r[4]||"").trim())) return;
+      var jn=String(r[5]||"").trim(), nm=clean(r[6]), seg=String(r[7]||"").split(".").map(function(x){return x.trim();});
+      if(!jn||!seg[0]||!seg[1]||seg[2]) return;
+      var d=clean(r[8]).replace(/\s*-\s*Labor$/,"");
+      if(!J[jn]) J[jn]={name:nm, seen:{}, rows:[]};
+      var key=seg[0]+"|"+seg[1]; if(J[jn].seen[key]) return; J[jn].seen[key]=1;
+      J[jn].rows.push({phase:seg[0], pdesc:d, line:seg[1], ldesc:d, budget:""});
+    });
+    return J;
+  }
+
   var jobs={}, curJob=null, curName=null;
   for(var k=0;k<rows.length;k++){
     var r=rows[k]; while(r.length<60) r.push("");
@@ -253,7 +267,7 @@ function handleFile(f){
       var rows=parseCSV(reader.result);
       var jobs=extract(rows);
       var jobNos=Object.keys(jobs);
-      if(jobNos.length===0){ pm.className="msg err"; pm.textContent="Couldn't find phase/line rows in that file. Make sure it's the VM JC Task Schedule export."; return; }
+      if(jobNos.length===0){ pm.className="msg err"; pm.textContent="Couldn't find phase/line rows in that file. Make sure it's Viewpoint's JC Cost Type Phases report, exported as CSV."; return; }
       PARSED=jobs;
       pm.className="msg ok"; pm.textContent="Parsed "+f.name+" ✓";
       renderPreview(jobs);
