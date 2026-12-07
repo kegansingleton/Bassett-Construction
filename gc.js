@@ -1,0 +1,728 @@
+/* Bassett Construction — GC portal modules (gc.js)
+   One engine for every CM/GC tool. Each module below is a SharePoint list plus how to show it.
+   Real mode: signs in with Microsoft (MSAL) and reads/writes the lists named in config.js.
+   Demo mode (?demo, or no config.js): sample Bassett data kept in this browser, nothing leaves it. */
+(function () {
+"use strict";
+var GC = window.GC = {};
+var APP = window.APP || {};
+var G = "https://graph.microsoft.com/v1.0/";
+var DAY = 864e5;
+
+/* ---------- small helpers ---------- */
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function today() { return iso(new Date()); }
+function addDays(s, n) { var d = pd(s); d.setDate(d.getDate() + n); return iso(d); }
+function pd(s) { if (!s) return null; var p = String(s).slice(0, 10).split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function days(a, b) { return Math.round((pd(b) - pd(a)) / DAY); }
+function fd(s) { var d = pd(s); return d ? (d.getMonth() + 1) + "/" + d.getDate() + "/" + String(d.getFullYear()).slice(2) : ""; }
+function money(n) { n = +n || 0; return (n < 0 ? "-$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US"); }
+function num(n) { return (+n || 0).toLocaleString("en-US", { maximumFractionDigits: 1 }); }
+function uid() { return "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function sum(a, f) { return a.reduce(function (t, r) { return t + (+f(r) || 0); }, 0); }
+function by(k) { return function (a, b) { return String(a[k] || "").localeCompare(String(b[k] || "")); }; }
+function rows(v) { if (Array.isArray(v)) return v; try { return JSON.parse(v || "[]"); } catch (e) { return []; } }
+
+/* ---------- modules ----------
+   field types: T text, M long text, N number, $ money, D date, C choice (o:[]), B yes/no,
+   job (pick a job), sub (pick a sub), emp (pick an employee), R repeater (f:[sub fields]), P photos */
+var TRADES = ["Sitework", "Concrete", "Masonry", "Steel", "Carpentry", "Roofing", "Doors & Hardware", "Drywall", "Painting", "Flooring", "Mechanical", "Plumbing", "Electrical", "Fire Protection", "Utilities", "Other"];
+var M = GC.modules = {
+ dashboard: { title: "Owner Dashboard", group: "Office", who: ["owner"], custom: "dashboard", blurb: "Every job at a glance: progress, money in motion, what's late." },
+ compliance: { title: "Compliance Report", group: "Office", who: ["owner", "admin", "pm"], custom: "compliance", blurb: "COIs, fleet renewals, certifications, missing daily reports and toolbox talks." },
+ gcdaily: { title: "GC Daily Report", list: "GC Daily Reports", group: "Field", who: ["owner", "pm", "super"], custom: "gcdaily",
+  blurb: "Subs on site, self-perform crew, deliveries, delays and directives, with an owner-ready report.",
+  fields: [
+   { n: "ReportDate", l: "Date", t: "D", req: 1, idx: 1 }, { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Superintendent", t: "T" },
+   { n: "Weather", t: "C", o: ["Clear", "Partly cloudy", "Overcast", "Rain", "Snow", "Wind", "Extreme heat"] }, { n: "TempHigh", l: "High °F", t: "N" }, { n: "TempLow", l: "Low °F", t: "N" },
+   { n: "WeatherImpact", l: "Weather impact", t: "C", o: ["None", "Partial day", "Full day lost"] },
+   { n: "SubsOnSite", l: "Subcontractors on site", t: "R", f: [{ n: "Company", t: "sub" }, { n: "Trade", t: "T" }, { n: "Headcount", t: "N" }, { n: "Hours", t: "N" }, { n: "Work", l: "Work performed", t: "T" }] },
+   { n: "SelfPerform", l: "Bassett crew (self-perform)", t: "R", f: [{ n: "Name", t: "emp" }, { n: "Hours", t: "N" }, { n: "Work", l: "Work performed", t: "T" }] },
+   { n: "Visitors", l: "Visitors and inspections", t: "R", f: [{ n: "Name", t: "T" }, { n: "Company", t: "T" }, { n: "Purpose", t: "T" }, { n: "Result", t: "C", o: ["", "Passed", "Partial", "Failed", "Info only"] }] },
+   { n: "Deliveries", t: "R", f: [{ n: "Supplier", t: "T" }, { n: "Material", t: "T" }, { n: "Ticket", l: "Ticket #", t: "T" }] },
+   { n: "Equipment", l: "Equipment on site", t: "R", f: [{ n: "Unit", t: "T" }, { n: "Owner", l: "Owned by", t: "T" }, { n: "Hours", t: "N" }] },
+   { n: "Delays", t: "R", f: [{ n: "Description", t: "T" }, { n: "Responsible", l: "Responsible party", t: "C", o: ["Owner", "Architect", "Bassett", "Subcontractor", "Weather", "Utility", "Other"] }, { n: "HoursLost", l: "Hours lost", t: "N" }] },
+   { n: "Directives", l: "Owner / architect directives", t: "R", f: [{ n: "From", t: "T" }, { n: "Description", t: "T" }, { n: "PotentialChange", l: "Potential change?", t: "C", o: ["Yes", "No"] }] },
+   { n: "ToolboxTopic", l: "Toolbox talk topic", t: "T" }, { n: "Incidents", l: "Incidents / near misses", t: "M" },
+   { n: "WorkSummary", l: "Work summary", t: "M" }, { n: "Photos", t: "P" }, { n: "Notes", t: "M" }],
+  cols: ["ReportDate", "JobNo", "Superintendent", "Weather", "_crew", "_delays"], sort: "-ReportDate" },
+ punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "pm", "super", "sub"], custom: "punch",
+  blurb: "Subs see only their items, add photos and mark them ready. Only the super or PM closes them.",
+  fields: [
+   { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "ItemNo", l: "Item #", t: "N" }, { n: "Location", t: "T", req: 1 }, { n: "Description", t: "M", req: 1 },
+   { n: "Trade", t: "C", o: TRADES }, { n: "AssignedSub", l: "Assigned to", t: "sub", idx: 1 }, { n: "SharedWith", l: "Also shared with", t: "T" },
+   { n: "Status", t: "C", o: ["Open", "Ready for review", "Closed", "Rejected"], def: "Open", idx: 1 }, { n: "Due", t: "D" },
+   { n: "Photos", t: "P" }, { n: "SubNotes", l: "Sub notes", t: "M" }, { n: "ClosedBy", l: "Closed by", t: "T", ro: 1 }, { n: "ClosedOn", l: "Closed on", t: "D", ro: 1 }],
+  cols: ["ItemNo", "Location", "Description", "AssignedSub", "Due", "Status"], sort: "ItemNo", filters: ["JobNo", "AssignedSub", "Status"],
+  chip: { Open: "red", "Ready for review": "amber", Closed: "green", Rejected: "grey" } },
+ schedule: { title: "Schedule & Progress", list: "Schedule Activities", group: "Field", who: ["owner", "pm", "super", "sub"], custom: "schedule",
+  blurb: "Activities by trade with % complete, weighted by value. Subs update weekly; the super approves.",
+  fields: [
+   { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Activity", t: "T", req: 1 }, { n: "Trade", t: "C", o: TRADES }, { n: "Sub", l: "Performed by", t: "sub" },
+   { n: "SelfPerform", l: "Bassett self-perform", t: "C", o: ["No", "Yes"], def: "No" }, { n: "Start", t: "D", req: 1 }, { n: "Finish", t: "D", req: 1 },
+   { n: "Value", l: "Schedule of values $", t: "$" }, { n: "BudgetHours", l: "Budget hours", t: "N" }, { n: "Pct", l: "% complete", t: "N" },
+   { n: "PendingPct", l: "Sub-reported % (awaiting approval)", t: "N", ro: 1 }, { n: "Notes", t: "M" }],
+  cols: ["Activity", "Sub", "Start", "Finish", "Pct"], sort: "Start", filters: ["JobNo"] },
+ rfis: { title: "RFI Log", list: "RFIs", group: "Project", who: ["owner", "pm", "super"],
+  blurb: "Ball-in-court and days open on every question.",
+  fields: [
+   { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "RFINo", l: "RFI #", t: "N", req: 1 }, { n: "Subject", t: "T", req: 1 }, { n: "Question", t: "M" },
+   { n: "RaisedBy", l: "Raised by", t: "T" }, { n: "BallInCourt", l: "Ball in court", t: "C", o: ["Architect", "Engineer", "Owner", "Bassett", "Subcontractor"] },
+   { n: "Sent", t: "D" }, { n: "DueBack", l: "Response due", t: "D" }, { n: "Answered", t: "D" }, { n: "Answer", t: "M" },
+   { n: "Status", t: "C", o: ["Open", "Answered", "Closed"], def: "Open" }, { n: "CostImpact", l: "Cost impact", t: "C", o: ["TBD", "No", "Yes"] }, { n: "ScheduleImpact", l: "Schedule impact", t: "C", o: ["TBD", "No", "Yes"] }],
+  cols: ["RFINo", "Subject", "BallInCourt", "Sent", "_open", "Status"], sort: "-RFINo", filters: ["JobNo", "Status", "BallInCourt"],
+  chip: { Open: "red", Answered: "amber", Closed: "green" } },
+ submittals: { title: "Submittal Log", list: "Submittals", group: "Project", who: ["owner", "pm", "super"],
+  blurb: "Spec section, sub, ball-in-court and turnaround.",
+  fields: [
+   { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "SubmittalNo", l: "Submittal #", t: "T", req: 1 }, { n: "SpecSection", l: "Spec section", t: "T" }, { n: "Description", t: "T", req: 1 },
+   { n: "Sub", l: "From", t: "sub" }, { n: "BallInCourt", l: "Ball in court", t: "C", o: ["Subcontractor", "Bassett", "Architect", "Engineer"] },
+   { n: "Received", l: "Received from sub", t: "D" }, { n: "Submitted", l: "Sent to architect", t: "D" }, { n: "Returned", t: "D" },
+   { n: "Status", t: "C", o: ["Pending", "Approved", "Approved as noted", "Revise & resubmit", "Rejected"], def: "Pending" }, { n: "Notes", t: "M" }],
+  cols: ["SubmittalNo", "SpecSection", "Description", "Sub", "BallInCourt", "_open", "Status"], sort: "SubmittalNo", filters: ["JobNo", "Status", "BallInCourt"],
+  chip: { Pending: "amber", Approved: "green", "Approved as noted": "green", "Revise & resubmit": "red", Rejected: "red" } },
+ changes: { title: "Change Tracking", list: "Change Events", group: "Project", who: ["owner", "pm"], custom: "changes",
+  blurb: "Potential change → owner change order → sub change order, with the money at each step.",
+  fields: [
+   { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "PCONo", l: "PCO #", t: "N", req: 1 }, { n: "Title", t: "T", req: 1 }, { n: "Source", t: "C", o: ["RFI", "Owner directive", "Architect directive", "Field condition", "Value engineering"] },
+   { n: "SourceRef", l: "Source ref (RFI # etc.)", t: "T" }, { n: "Stage", t: "C", o: ["Potential", "Priced", "Submitted to owner", "Owner approved", "Rejected"], def: "Potential" },
+   { n: "EstCost", l: "Estimated cost", t: "$" }, { n: "OwnerAmount", l: "Owner CO amount", t: "$" }, { n: "OCONo", l: "Owner CO #", t: "T" },
+   { n: "Sub", l: "Sub involved", t: "sub" }, { n: "SubAmount", l: "Sub CO amount", t: "$" }, { n: "SCONo", l: "Sub CO #", t: "T" }, { n: "DaysAdded", l: "Days added", t: "N" }, { n: "Notes", t: "M" }],
+  cols: ["PCONo", "Title", "Source", "Stage", "EstCost", "OwnerAmount", "SubAmount"], sort: "-PCONo", filters: ["JobNo", "Stage"],
+  chip: { Potential: "grey", Priced: "amber", "Submitted to owner": "amber", "Owner approved": "green", Rejected: "red" } },
+ meetings: { title: "OAC Meetings", list: "OAC Meetings", group: "Project", who: ["owner", "pm", "super"], custom: "meetings",
+  blurb: "Owner-architect-contractor minutes with action items that carry forward.",
+  fields: [
+   { n: "MeetingDate", l: "Date", t: "D", req: 1 }, { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "MeetingNo", l: "Meeting #", t: "N" }, { n: "Attendees", t: "M" },
+   { n: "Discussion", t: "M" }, { n: "ActionItems", l: "Action items", t: "R", f: [{ n: "Item", t: "T" }, { n: "Owner", l: "Who", t: "T" }, { n: "Due", t: "D" }, { n: "Status", t: "C", o: ["Open", "Done"] }] },
+   { n: "NextMeeting", l: "Next meeting", t: "D" }],
+  cols: ["MeetingNo", "MeetingDate", "JobNo", "_actions", "NextMeeting"], sort: "-MeetingDate", filters: ["JobNo"] },
+ gate: { title: "Gate Sign-In", list: "Gate Log", group: "Field", who: ["owner", "pm", "super"], custom: "gate",
+  blurb: "Kiosk on the super's tablet: everyone signs in and out, with orientation check.",
+  fields: [
+   { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "VisitDate", l: "Date", t: "D", idx: 1 }, { n: "PersonName", l: "Name", t: "T", req: 1 }, { n: "Company", t: "T", req: 1 },
+   { n: "Phone", t: "T" }, { n: "TimeIn", l: "In", t: "T" }, { n: "TimeOut", l: "Out", t: "T" }, { n: "Orientation", l: "Site orientation done", t: "C", o: ["Yes", "No"] }],
+  cols: ["VisitDate", "PersonName", "Company", "TimeIn", "TimeOut"], sort: "-VisitDate" },
+ subs: { title: "Subcontractors", list: "Subcontractors", group: "Office", who: ["owner", "admin", "pm", "super"],
+  blurb: "Directory with insurance tracking. Expired or expiring in 30 days shows red.",
+  fields: [
+   { n: "Company", t: "T", req: 1 }, { n: "Trade", t: "C", o: TRADES }, { n: "Contact", t: "T" }, { n: "Phone", t: "T" }, { n: "Email", l: "Email (portal sign-in)", t: "T" },
+   { n: "COIExpires", l: "General liability COI expires", t: "D" }, { n: "WCExpires", l: "Workers' comp expires", t: "D" }, { n: "AutoExpires", l: "Auto policy expires", t: "D" },
+   { n: "W9OnFile", l: "W-9 on file", t: "C", o: ["Yes", "No"] }, { n: "License", l: "License #", t: "T" }, { n: "PortalAccess", l: "Portal guest access", t: "C", o: ["Not invited", "Invited", "Active"], def: "Not invited" },
+   { n: "Status", t: "C", o: ["Approved", "Pending", "Do not use"], def: "Approved" }, { n: "Notes", t: "M" }],
+  cols: ["Company", "Trade", "Contact", "Phone", "_coi", "PortalAccess"], sort: "Company", filters: ["Trade", "Status"] },
+ fleet: { title: "Fleet & Equipment", list: "Fleet", group: "Office", who: ["owner", "admin", "pm", "super"],
+  blurb: "Trucks, trailers and equipment: who has it, where it is, and what's coming due.",
+  fields: [
+   { n: "UnitNo", l: "Unit #", t: "T", req: 1 }, { n: "Kind", l: "Type", t: "C", o: ["Pickup", "Flatbed", "Trailer", "Skid steer", "Excavator", "Loader", "Forklift", "Light tower", "Generator", "Other"] },
+   { n: "Description", l: "Year / make / model", t: "T", req: 1 }, { n: "VIN", l: "VIN / serial", t: "T" }, { n: "Plate", t: "T" },
+   { n: "AssignedTo", l: "Assigned to", t: "emp" }, { n: "JobNo", l: "Current job", t: "job" }, { n: "Meter", l: "Miles / hours", t: "N" },
+   { n: "NextServiceAt", l: "Next service at (mi/hr)", t: "N" }, { n: "RegExpires", l: "Registration expires", t: "D" }, { n: "InsExpires", l: "Insurance card expires", t: "D" },
+   { n: "InspectionDue", l: "Annual inspection due", t: "D" }, { n: "Status", t: "C", o: ["In service", "In shop", "Out of service", "Sold"], def: "In service" }, { n: "Notes", t: "M" }],
+  cols: ["UnitNo", "Description", "AssignedTo", "JobNo", "_svc", "_renew", "Status"], sort: "UnitNo", filters: ["Kind", "Status"],
+  chip: { "In service": "green", "In shop": "amber", "Out of service": "red", Sold: "grey" } },
+ employees: { title: "Employee Setup", list: "Employee Master", group: "Office", who: ["owner", "admin"], key: "employees",
+  blurb: "Who can sign in and what they can do: owner, admin, PM, superintendent, field.",
+  fields: [
+   { n: "EmployeeNumber", l: "Employee #", t: "T", req: 1 }, { n: "EmployeeName", l: "Name", t: "T", req: 1 }, { n: "LoginEmail", l: "Sign-in email", t: "T", idx: 1 },
+   { n: "Trade", t: "C", o: ["Superintendent", "Carpenter", "Laborer", "Concrete", "Operator", "Office", "Other"] }, { n: "Phone", t: "T" },
+   { n: "Active", t: "C", o: ["Yes", "No"], def: "Yes" }, { n: "Owner", t: "C", o: ["No", "Yes"], def: "No" }, { n: "Admin", t: "C", o: ["No", "Yes"], def: "No" },
+   { n: "PM", l: "Project manager", t: "C", o: ["No", "Yes"], def: "No" }, { n: "Foreman", l: "Superintendent / foreman", t: "C", o: ["No", "Yes"], def: "No" },
+   { n: "OfficeStaff", l: "Office staff", t: "C", o: ["No", "Yes"], def: "No" },
+   { n: "OSHACard", l: "OSHA card", t: "C", o: ["None", "OSHA 10", "OSHA 30"] }, { n: "FirstAidExpires", l: "First aid / CPR expires", t: "D" }, { n: "DLExpires", l: "Driver's license expires", t: "D" }],
+  cols: ["EmployeeName", "Trade", "_role", "Phone", "OSHACard", "Active"], sort: "EmployeeName", filters: ["Trade", "Active"] },
+ jobs: { title: "Jobs & Website", list: "Jobs", group: "Office", who: ["owner", "admin", "pm"], key: "jobs",
+  blurb: "Job setup. Tick 'Show on website' and the public Projects page updates itself.",
+  fields: [
+   { n: "JobNo", l: "Job #", t: "T", req: 1 }, { n: "JobName", l: "Job name", t: "T", req: 1 }, { n: "Active", t: "C", o: ["Yes", "No"], def: "Yes" },
+   { n: "OwnerClient", l: "Owner / client", t: "T" }, { n: "Address", l: "Location", t: "T" }, { n: "PMName", l: "PM", t: "emp" }, { n: "SuperName", l: "Superintendent", t: "emp" },
+   { n: "ContractValue", l: "Contract value", t: "$" }, { n: "StartDate", l: "Start", t: "D" }, { n: "FinishDate", l: "Finish", t: "D" },
+   { n: "CertifiedPayroll", l: "Certified payroll", t: "C", o: ["No", "Yes"], def: "No" },
+   { n: "WebPublish", l: "Show on website", t: "C", o: ["No", "Yes"], def: "No" }, { n: "WebTitle", l: "Website title", t: "T" }, { n: "WebSector", l: "Website market", t: "C", o: ["Education", "Healthcare", "Government", "Utilities & infrastructure", "Industrial", "Commercial", "Non-profit"] },
+   { n: "WebStatus", l: "Website status", t: "C", o: ["In progress", "Completed"] }, { n: "WebBlurb", l: "Website description (1–2 sentences)", t: "M" }, { n: "WebPhoto", l: "Website photo", t: "P" }],
+  cols: ["JobNo", "JobName", "OwnerClient", "PMName", "FinishDate", "WebPublish"], sort: "JobNo", filters: ["Active", "WebPublish"] }
+};
+M.timecards = { title: "Timecards", list: "Timecard Entries", who: [], fields: [] }; /* read-only: hours for dashboard and self-perform lines */
+Object.keys(M).forEach(function (k) { M[k].key = k; });
+function hours(job) { if (S.demo) return SEED.timecards[job] || 0; return sum((S.data.timecards || []).filter(function (t) { return t.JobNo === job; }), function (t) { return t.Hours; }); }
+
+/* who sees what: owner sees all; admin office tools; pm & super field + project; sub only punch/schedule */
+var ROLE_LABEL = { owner: "Owner", admin: "Admin", pm: "Project manager", super: "Superintendent", sub: "Subcontractor (guest)" };
+
+/* ---------- data: demo store or SharePoint via Graph ---------- */
+var S = { demo: false, role: "owner", me: { name: "", email: "" }, data: {}, mod: null, job: "", view: "list", rec: null, filter: {}, q: "" };
+var TOK = "", MSAL = null;
+var SCOPES = ["https://graph.microsoft.com/Sites.ReadWrite.All", "https://graph.microsoft.com/User.Read"];
+
+async function gx(method, path, body, raw) {
+  var r = await fetch(path.indexOf("http") === 0 ? path : G + path, { method: method, headers: raw ? { Authorization: "Bearer " + TOK } : { Authorization: "Bearer " + TOK, "Content-Type": "application/json" }, body: raw ? body : body ? JSON.stringify(body) : undefined });
+  var j = r.status === 204 ? {} : await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error((j.error && j.error.message) || ("HTTP " + r.status));
+  return j;
+}
+function listTitle(k) { var m = M[k]; return (APP.lists && APP.lists[k]) || m.list; }
+var store = {
+  load: async function (k) {
+    if (S.data[k]) return S.data[k];
+    if (S.demo) { S.data[k] = (SEED[k] || []).slice(); return S.data[k]; }
+    var out = [], url = "sites/" + APP.site + "/lists/" + encodeURIComponent(listTitle(k)) + "/items?expand=fields&$top=2000";
+    while (url) { var j = await gx("GET", url); (j.value || []).forEach(function (it) { var f = it.fields || {}; f.id = it.id; out.push(f); }); url = j["@odata.nextLink"] || ""; }
+    (M[k].fields || []).forEach(function (f) { if (f.t === "R" || f.t === "P") out.forEach(function (r) { r[f.n] = rows(r[f.n]); }); });
+    S.data[k] = out; return out;
+  },
+  save: async function (k, rec) {
+    var list = await store.load(k), fields = {};
+    (M[k].fields || []).forEach(function (f) { if (rec[f.n] === undefined) return; var v = rec[f.n]; fields[f.n] = (f.t === "R" || f.t === "P") ? JSON.stringify(v || []) : (f.t === "N" || f.t === "$") ? (v === "" || v == null ? null : +v) : v; });
+    if (!fields.Title) fields.Title = String(rec[M[k].fields[0].n] || "");
+    if (!S.demo) {
+      var base = "sites/" + APP.site + "/lists/" + encodeURIComponent(listTitle(k)) + "/items";
+      if (rec.id) await gx("PATCH", base + "/" + rec.id + "/fields", fields);
+      else { var made = await gx("POST", base, { fields: fields }); rec.id = made.id; }
+    } else if (!rec.id) rec.id = uid();
+    var i = list.findIndex(function (r) { return r.id === rec.id; });
+    if (i >= 0) list[i] = rec; else list.push(rec);
+    return rec;
+  },
+  upload: async function (k, file) {
+    if (S.demo) return await new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok({ name: file.name, url: fr.result }); }; fr.readAsDataURL(file); });
+    var path = "Portal Photos/" + listTitle(k) + "/" + today() + "-" + uid() + "-" + file.name.replace(/[^\w.\-]/g, "_");
+    var j = await gx("PUT", "sites/" + APP.site + "/drive/root:/" + encodeURI(path) + ":/content", file, true);
+    return { name: file.name, url: j.webUrl, path: path };
+  }
+};
+GC.store = store;
+
+/* ---------- demo data (dates float around today so expirations always look current) ---------- */
+var T0 = today(), SEED = {};
+function seed() {
+  var t = function (n) { return addDays(T0, n); };
+  SEED.jobs = [
+   { id: "j1", JobNo: "24-101", JobName: "AVCF Utility Lines Replacement", Active: "Yes", OwnerClient: "State of Colorado, Dept. of Corrections", Address: "Ordway, CO", PMName: "Rhet French", SuperName: "Tom Casias", ContractValue: 4860000, StartDate: t(-160), FinishDate: t(130), CertifiedPayroll: "Yes", WebPublish: "Yes", WebTitle: "AVCF Utility Lines Replacement", WebSector: "Government", WebStatus: "In progress", WebBlurb: "Site-wide replacement of utility water lines, plus brine system and heating-water pump upgrades at Arkansas Valley Correctional Facility.", WebPhoto: [] },
+   { id: "j2", JobNo: "24-114", JobName: "SDCEA Westcliffe Expansion", Active: "Yes", OwnerClient: "Sangre de Cristo Electric Association", Address: "Westcliffe, CO", PMName: "Rhet French", SuperName: "Gerald Pfirsch", ContractValue: 2315000, StartDate: t(-95), FinishDate: t(150), CertifiedPayroll: "No", WebPublish: "Yes", WebTitle: "Westcliffe Expansion", WebSector: "Utilities & infrastructure", WebStatus: "In progress", WebBlurb: "Expansion of Sangre de Cristo Electric Association's Westcliffe facility.", WebPhoto: [] },
+   { id: "j3", JobNo: "25-007", JobName: "La Vista Pump Station Generator", Active: "Yes", OwnerClient: "City of Pueblo", Address: "Pueblo, CO", PMName: "Ross Bassett", SuperName: "Tom Casias", ContractValue: 612000, StartDate: t(-40), FinishDate: t(55), CertifiedPayroll: "Yes", WebPublish: "No", WebTitle: "La Vista Pump Station", WebSector: "Utilities & infrastructure", WebStatus: "In progress", WebBlurb: "Standby generator installation at the City of Pueblo's La Vista pump station.", WebPhoto: [] }];
+  SEED.employees = [
+   ["1001", "Ross Bassett", "rosss@", "Office", "Yes", "Yes", "Yes", "No", "OSHA 30"], ["1002", "Kegan Singleton", "kegan@", "Office", "Yes", "Yes", "Yes", "No", "OSHA 30"],
+   ["1003", "Rhet French", "rhet@", "Office", "No", "No", "Yes", "No", "OSHA 30"], ["1004", "Kathy Kochanowski", "kathy@", "Office", "No", "Yes", "No", "No", "None"],
+   ["1010", "Tom Casias", "tom@", "Superintendent", "No", "No", "No", "Yes", "OSHA 30"], ["1011", "Gerald Pfirsch", "gerald@", "Superintendent", "No", "No", "No", "Yes", "OSHA 30"],
+   ["1020", "Luis Ortega", "", "Carpenter", "No", "No", "No", "No", "OSHA 10"], ["1021", "Dane Whitlock", "", "Laborer", "No", "No", "No", "No", "OSHA 10"], ["1022", "Marco Reyes", "", "Operator", "No", "No", "No", "No", "None"]]
+   .map(function (a, i) { return { id: "e" + i, EmployeeNumber: a[0], EmployeeName: a[1], LoginEmail: a[2] ? a[2] + "bassettconstruction.net" : "", Trade: a[3], Owner: a[4], Admin: a[5], PM: a[6], Foreman: a[7], OfficeStaff: a[3] === "Office" ? "Yes" : "No", OSHACard: a[8], Active: "Yes", Phone: "719-555-01" + pad(i + 10), FirstAidExpires: i === 5 ? t(18) : i === 7 ? t(-12) : t(200 + i * 30), DLExpires: i === 8 ? t(24) : t(400 + i * 40) }; });
+  SEED.subs = [
+   ["Pueblo Excavating Inc.", "Sitework", "Jim Hadley", t(210), t(150), "Active"], ["Front Range Concrete", "Concrete", "Ana Velasquez", t(21), t(21), "Active"],
+   ["Arkansas Valley Electric", "Electrical", "Mike Turner", t(95), t(95), "Active"], ["Southern Colorado Mechanical", "Mechanical", "Ray Ortiz", t(-6), t(60), "Invited"],
+   ["Summit Fire Protection", "Fire Protection", "Jen Park", t(300), t(300), "Not invited"], ["Wet Mountain Steel", "Steel", "Cody Raines", t(140), t(28), "Active"],
+   ["Pikes Peak Roofing", "Roofing", "Sam Lowe", t(180), t(180), "Not invited"], ["Rocky Mtn Doors & Hardware", "Doors & Hardware", "Beth Adair", t(75), t(75), "Invited"]]
+   .map(function (a, i) { return { id: "s" + i, Company: a[0], Trade: a[1], Contact: a[2], Phone: "719-555-02" + pad(i + 10), Email: a[2].split(" ")[0].toLowerCase() + "@example.com", COIExpires: a[3], WCExpires: a[4], AutoExpires: t(120 + i * 20), W9OnFile: i === 6 ? "No" : "Yes", License: "", PortalAccess: a[5], Status: "Approved" }; });
+  var act = [
+   ["j1", "Mobilize & survey", "Sitework", "Pueblo Excavating Inc.", -160, -150, 60000, 100], ["j1", "Trench & demo existing lines", "Sitework", "Pueblo Excavating Inc.", -150, -60, 980000, 100],
+   ["j1", "New water mains", "Utilities", "Pueblo Excavating Inc.", -110, 20, 1450000, 78], ["j1", "Valve vaults & thrust blocks", "Concrete", "Front Range Concrete", -90, 10, 420000, 85],
+   ["j1", "Brine system upgrade", "Mechanical", "Southern Colorado Mechanical", -30, 60, 610000, 35], ["j1", "Heating-water pumps", "Mechanical", "Southern Colorado Mechanical", 0, 75, 540000, 5],
+   ["j1", "Controls & electrical", "Electrical", "Arkansas Valley Electric", 20, 100, 380000, 0], ["j1", "Restoration & paving", "Sitework", "Pueblo Excavating Inc.", 70, 125, 260000, 0],
+   ["j1", "Site supervision & GCs", "Other", "", -160, 130, 160000, 55, "Yes", 2400],
+   ["j2", "Site prep & footings", "Concrete", "Front Range Concrete", -95, -55, 310000, 100], ["j2", "Steel erection", "Steel", "Wet Mountain Steel", -50, 5, 420000, 90],
+   ["j2", "Roofing", "Roofing", "Pikes Peak Roofing", -5, 30, 240000, 20], ["j2", "Electrical rough-in", "Electrical", "Arkansas Valley Electric", -20, 60, 390000, 30],
+   ["j2", "Doors, frames & hardware", "Doors & Hardware", "Rocky Mtn Doors & Hardware", 40, 90, 120000, 0], ["j2", "Bassett carpentry & blocking", "Carpentry", "", -30, 100, 210000, 25, "Yes", 1600],
+   ["j3", "Generator pad", "Concrete", "Front Range Concrete", -40, -20, 70000, 100], ["j3", "Generator set & ATS", "Electrical", "Arkansas Valley Electric", -10, 35, 420000, 30], ["j3", "Fuel system & testing", "Mechanical", "Southern Colorado Mechanical", 25, 50, 80000, 0]];
+  var jn = { j1: "24-101", j2: "24-114", j3: "25-007" };
+  SEED.schedule = act.map(function (a, i) { return { id: "a" + i, JobNo: jn[a[0]], Activity: a[1], Trade: a[2], Sub: a[3], Start: t(a[4]), Finish: t(a[5]), Value: a[6], Pct: a[7], SelfPerform: a[8] || "No", BudgetHours: a[9] || "", PendingPct: i === 4 ? 42 : i === 11 ? 35 : "" }; });
+  SEED.punch = [
+   ["24-114", "Office 104", "Door closer arm loose, re-adjust swing", "Doors & Hardware", "Rocky Mtn Doors & Hardware", "Open", 7],
+   ["24-114", "Mechanical room", "Seal penetrations at north wall", "Fire Protection", "Summit Fire Protection", "Open", 7],
+   ["24-114", "Corridor 110", "Missing cover plate at receptacle", "Electrical", "Arkansas Valley Electric", "Ready for review", 3],
+   ["24-114", "Exterior east", "Touch up steel primer at canopy connection", "Steel", "Wet Mountain Steel", "Open", 10],
+   ["24-114", "Roof", "Flashing at RTU curb lifting", "Roofing", "Pikes Peak Roofing", "Open", -2],
+   ["24-114", "Office 102", "Grind and patch slab at old column", "Concrete", "Front Range Concrete", "Closed", -5],
+   ["24-101", "Vault V-4", "Grout around pipe sleeve incomplete", "Concrete", "Front Range Concrete", "Ready for review", 2],
+   ["24-101", "Pump room B", "Label new valves per schedule", "Mechanical", "Southern Colorado Mechanical", "Open", 14]]
+   .map(function (a, i) { return { id: "p" + i, JobNo: a[0], ItemNo: i + 1, Location: a[1], Description: a[2], Trade: a[3], AssignedSub: a[4], Status: a[5], Due: t(a[6]), SharedWith: i === 1 ? "Southern Colorado Mechanical" : "", Photos: [], SubNotes: a[5] === "Ready for review" ? "Done, photo attached." : "", ClosedBy: a[5] === "Closed" ? "Gerald Pfirsch" : "", ClosedOn: a[5] === "Closed" ? t(-3) : "" }; });
+  SEED.rfis = [
+   ["24-101", 14, "Existing line depth conflicts with storm at STA 4+20", "Engineer", -21, -11, "", "Open", "Yes"], ["24-101", 15, "Brine tank anchor detail missing", "Engineer", -9, 1, "", "Open", "TBD"],
+   ["24-101", 13, "Valve type at V-6: gate or butterfly?", "Engineer", -30, -20, -18, "Answered", "No"], ["24-114", 8, "Roof drain size at grid C", "Architect", -6, 4, "", "Open", "TBD"],
+   ["24-114", 7, "Door 104 hardware set conflicts with spec", "Architect", -15, -5, -4, "Closed", "No"], ["25-007", 3, "ATS location vs. existing panel clearance", "Engineer", -4, 6, "", "Open", "TBD"]]
+   .map(function (a, i) { return { id: "r" + i, JobNo: a[0], RFINo: a[1], Subject: a[2], BallInCourt: a[7] === "Open" ? a[3] : "Bassett", Sent: t(a[4]), DueBack: t(a[5]), Answered: a[6] === "" ? "" : t(a[6]), Status: a[7], CostImpact: a[8], ScheduleImpact: a[8] === "Yes" ? "Yes" : "TBD", RaisedBy: "Tom Casias" }; });
+  SEED.submittals = [
+   ["24-101", "33 1100-01", "33 11 00", "Ductile iron pipe & fittings", "Pueblo Excavating Inc.", "Bassett", -60, -55, -40, "Approved"], ["24-101", "23 2113-02", "23 21 13", "Heating-water pumps", "Southern Colorado Mechanical", "Engineer", -18, -14, "", "Pending"],
+   ["24-101", "22 1116-01", "22 11 16", "Brine piping & valves", "Southern Colorado Mechanical", "Subcontractor", -25, -20, -8, "Revise & resubmit"],
+   ["24-114", "05 1200-01", "05 12 00", "Structural steel shop drawings", "Wet Mountain Steel", "Bassett", -80, -76, -62, "Approved as noted"], ["24-114", "08 7100-01", "08 71 00", "Door hardware schedule", "Rocky Mtn Doors & Hardware", "Architect", -10, -8, "", "Pending"],
+   ["25-007", "26 3213-01", "26 32 13", "Generator & ATS", "Arkansas Valley Electric", "Engineer", -30, -27, "", "Pending"]]
+   .map(function (a, i) { return { id: "u" + i, JobNo: a[0], SubmittalNo: a[1], SpecSection: a[2], Description: a[3], Sub: a[4], BallInCourt: a[5], Received: t(a[6]), Submitted: t(a[7]), Returned: a[8] === "" ? "" : t(a[8]), Status: a[9] }; });
+  SEED.changes = [
+   ["24-101", 9, "Lower water main at STA 4+20 storm conflict", "RFI", "RFI 14", "Priced", 38500, "", "", "Pueblo Excavating Inc.", 31200], ["24-101", 8, "Add isolation valve at Bldg 6", "Owner directive", "", "Owner approved", 12800, 13900, "CO-03", "Pueblo Excavating Inc.", 9800],
+   ["24-101", 7, "Abandoned tank removal", "Field condition", "", "Owner approved", 22000, 24750, "CO-02", "Pueblo Excavating Inc.", 18600], ["24-101", 10, "Brine tank anchor upgrade", "RFI", "RFI 15", "Potential", 6500, "", "", "", ""],
+   ["24-114", 4, "Owner-added card readers (3 doors)", "Owner directive", "", "Submitted to owner", 14300, 15800, "", "Arkansas Valley Electric", 11200], ["24-114", 3, "Upsize roof drain at grid C", "RFI", "RFI 8", "Potential", 4200, "", "", "", ""],
+   ["25-007", 1, "Relocate ATS for clearance", "RFI", "RFI 3", "Potential", 9000, "", "", "Arkansas Valley Electric", ""]]
+   .map(function (a, i) { return { id: "c" + i, JobNo: a[0], PCONo: a[1], Title: a[2], Source: a[3], SourceRef: a[4], Stage: a[5], EstCost: a[6], OwnerAmount: a[7], OCONo: a[8], Sub: a[9], SubAmount: a[10] }; });
+  SEED.meetings = [
+   { id: "m1", JobNo: "24-101", MeetingNo: 11, MeetingDate: t(-7), NextMeeting: t(7), Attendees: "CDOC: facilities mgr; Engineer of record; Bassett: Rhet French, Tom Casias", Discussion: "Reviewed 3-week look-ahead. Storm conflict at STA 4+20 pending RFI 14 answer. Owner asked for weekly outage notice for water shutdowns.",
+     ActionItems: [{ Item: "Answer RFI 14 storm conflict", Owner: "Engineer", Due: t(-1), Status: "Open" }, { Item: "Send outage schedule for week of 3rd", Owner: "Tom Casias", Due: t(2), Status: "Open" }, { Item: "Price PCO 9", Owner: "Rhet French", Due: t(-3), Status: "Done" }] },
+   { id: "m2", JobNo: "24-114", MeetingNo: 6, MeetingDate: t(-3), NextMeeting: t(11), Attendees: "SDCEA: ops manager; Architect; Bassett: Rhet French, Gerald Pfirsch", Discussion: "Roofing started. Card reader add pending owner approval of PCO 4.",
+     ActionItems: [{ Item: "Approve PCO 4 card readers", Owner: "SDCEA", Due: t(4), Status: "Open" }, { Item: "Return door hardware submittal", Owner: "Architect", Due: t(1), Status: "Open" }] }];
+  SEED.fleet = [
+   ["T-01", "Pickup", "2022 Ford F-250", "Tom Casias", "24-101", 48210, 50000, 40, 40, 160], ["T-02", "Pickup", "2021 Ram 2500", "Gerald Pfirsch", "24-114", 61880, 65000, 12, 12, 90],
+   ["T-03", "Pickup", "2019 Chevy 2500", "Rhet French", "", 98400, 98000, -4, 120, 30], ["TR-01", "Trailer", "2018 Big Tex 14' dump trailer", "", "24-101", "", "", 70, 70, 70],
+   ["E-01", "Skid steer", "2020 Bobcat T66", "", "24-114", 1840, 2000, "", "", 25], ["E-02", "Excavator", "2017 Kubota KX057", "", "24-101", 3920, 4000, "", "", 140]]
+   .map(function (a, i) { return { id: "f" + i, UnitNo: a[0], Kind: a[1], Description: a[2], AssignedTo: a[3], JobNo: a[4], Meter: a[5], NextServiceAt: a[6], RegExpires: a[7] === "" ? "" : t(a[7]), InsExpires: a[8] === "" ? "" : t(a[8]), InspectionDue: t(a[9]), Status: i === 4 ? "In shop" : "In service", Plate: a[1] === "Pickup" || a[1] === "Trailer" ? "CO " + (731 + i) + "-XKB" : "", VIN: "" }; });
+  var dr = [];
+  [["24-101", "Tom Casias"], ["24-114", "Gerald Pfirsch"]].forEach(function (j, ji) {
+    for (var d = 1; d <= 6; d++) {
+      var dt = t(-d), wd = pd(dt).getDay(); if (wd === 0 || wd === 6) continue; if (ji === 1 && d === 2) continue;
+      dr.push({ id: "g" + ji + d, ReportDate: dt, JobNo: j[0], Superintendent: j[1], Weather: d === 3 ? "Snow" : "Clear", TempHigh: 44 + d, TempLow: 21 + d, WeatherImpact: d === 3 ? "Partial day" : "None",
+        SubsOnSite: ji === 0 ? [{ Company: "Pueblo Excavating Inc.", Trade: "Sitework", Headcount: 6, Hours: 48, Work: "Main line STA 3+80 to 4+10, bedding and backfill" }, { Company: "Southern Colorado Mechanical", Trade: "Mechanical", Headcount: 3, Hours: 24, Work: "Brine piping in pump room B" }]
+          : [{ Company: "Wet Mountain Steel", Trade: "Steel", Headcount: 4, Hours: 32, Work: "Canopy steel and bracing" }, { Company: "Pikes Peak Roofing", Trade: "Roofing", Headcount: 5, Hours: 40, Work: "Insulation and membrane, east half" }],
+        SelfPerform: ji === 0 ? [{ Name: "Tom Casias", Hours: 9, Work: "Supervision, coordination with CDOC" }, { Name: "Dane Whitlock", Hours: 8, Work: "Traffic control, cleanup" }] : [{ Name: "Gerald Pfirsch", Hours: 9, Work: "Supervision" }, { Name: "Luis Ortega", Hours: 8, Work: "Roof blocking at RTU curbs" }],
+        Visitors: d === 2 && ji === 0 ? [{ Name: "County inspector", Company: "Crowley County", Purpose: "Pressure test, main segment 3", Result: "Passed" }] : [],
+        Deliveries: d === 4 ? [{ Supplier: "Core & Main", Material: "8\" DI pipe, 18 sticks", Ticket: "CM-44871" }] : [],
+        Equipment: ji === 0 ? [{ Unit: "E-02 Kubota KX057", Owner: "Bassett", Hours: 7 }] : [{ Unit: "E-01 Bobcat T66", Owner: "Bassett", Hours: 4 }],
+        Delays: d === 3 ? [{ Description: "Snow, started 2 hrs late", Responsible: "Weather", HoursLost: 2 }] : d === 5 && ji === 0 ? [{ Description: "Waiting on RFI 14 answer at storm crossing", Responsible: "Architect", HoursLost: 6 }] : [],
+        Directives: d === 4 && ji === 1 ? [{ From: "SDCEA ops manager", Description: "Add card readers at 3 exterior doors", PotentialChange: "Yes" }] : [],
+        ToolboxTopic: d === 1 ? (ji ? "Fall protection at roof edge" : "Trench safety & protective systems") : "", Incidents: "", WorkSummary: ji ? "Steel and roofing progressing on schedule." : "Main line advancing; storm conflict holding the crossing.", Photos: [], Notes: "" });
+    }
+  });
+  SEED.gcdaily = dr;
+  SEED.gate = [["24-101", "Jim Hadley", "Pueblo Excavating Inc.", "6:42 AM", "", "Yes"], ["24-101", "Ray Ortiz", "Southern Colorado Mechanical", "6:55 AM", "", "Yes"], ["24-101", "Inspector", "Crowley County", "9:10 AM", "10:05 AM", "Yes"]]
+   .map(function (a, i) { return { id: "v" + i, JobNo: a[0], VisitDate: T0, PersonName: a[1], Company: a[2], TimeIn: a[3], TimeOut: a[4], Orientation: a[5] }; });
+  SEED.timecards = { "24-101": 2140, "24-114": 1180, "25-007": 260 };
+}
+seed();
+
+/* ---------- derived values ---------- */
+function expiry(s) { if (!s) return { c: "grey", t: "—" }; var n = days(T0, s); return n < 0 ? { c: "red", t: "Expired " + fd(s) } : n <= 30 ? { c: "amber", t: n + " days" } : { c: "green", t: fd(s) }; }
+function jobName(no) { var j = (S.data.jobs || SEED.jobs).find(function (x) { return x.JobNo === no; }); return j ? j.JobName : no; }
+function weighted(acts) { var v = sum(acts, function (a) { return a.Value || days(a.Start, a.Finish) || 1; }); return v ? sum(acts, function (a) { return (a.Value || days(a.Start, a.Finish) || 1) * (+a.Pct || 0); }) / v : 0; }
+function planned(acts) { var v = sum(acts, function (a) { return a.Value || 1; }); return v ? sum(acts, function (a) { var d = days(a.Start, a.Finish) || 1, e = Math.max(0, Math.min(1, days(a.Start, T0) / d)); return (a.Value || 1) * e * 100; }) / v : 0; }
+var CALC = {
+  _crew: { l: "Workers", f: function (r) { return sum(rows(r.SubsOnSite), function (x) { return x.Headcount; }) + rows(r.SelfPerform).length; } },
+  _delays: { l: "Delays", f: function (r) { var d = rows(r.Delays); return d.length ? '<span class="chip amber">' + d.length + "</span>" : ""; }, html: 1 },
+  _open: { l: "Days open", f: function (r) { var end = r.Answered || r.Returned; if (r.Status === "Closed" || (end && r.Status !== "Open" && r.Status !== "Pending")) return ""; var n = days(r.Sent || r.Submitted || T0, T0), late = r.DueBack && days(r.DueBack, T0) > 0; return '<b class="' + (late || n > 14 ? "neg" : "") + '">' + n + "</b>"; }, html: 1 },
+  _coi: { l: "Insurance", f: function (r) { var a = [r.COIExpires, r.WCExpires].filter(Boolean).sort()[0], e = expiry(a); return '<span class="chip ' + e.c + '">' + esc(e.t) + "</span>"; }, html: 1 },
+  _svc: { l: "Service", f: function (r) { if (!r.NextServiceAt || !r.Meter) return ""; var left = r.NextServiceAt - r.Meter; return '<span class="chip ' + (left <= 0 ? "red" : left < 500 && r.Meter > 10000 || left < 100 ? "amber" : "green") + '">' + (left <= 0 ? "Overdue" : num(left) + " left") + "</span>"; }, html: 1 },
+  _renew: { l: "Next renewal", f: function (r) { var a = [r.RegExpires, r.InsExpires, r.InspectionDue].filter(Boolean).sort()[0], e = expiry(a); return '<span class="chip ' + e.c + '">' + esc(e.t) + "</span>"; }, html: 1 },
+  _role: { l: "Role", f: function (r) { return [r.Owner === "Yes" && "Owner", r.Admin === "Yes" && "Admin", r.PM === "Yes" && "PM", r.Foreman === "Yes" && "Super"].filter(Boolean).join(", ") || "Field"; } },
+  _actions: { l: "Open actions", f: function (r) { return rows(r.ActionItems).filter(function (a) { return a.Status !== "Done"; }).length; } }
+};
+
+/* ---------- rendering ---------- */
+var ROOT;
+function E(id) { return ROOT.querySelector("#" + id); }
+function fieldOf(m, n) { return (m.fields || []).find(function (f) { return f.n === n; }) || { n: n, t: "T" }; }
+function lbl(m, n) { return CALC[n] ? CALC[n].l : (fieldOf(m, n).l || n.replace(/([a-z])([A-Z])/g, "$1 $2")); }
+function show(m, f, v, r) {
+  if (CALC[f]) return CALC[f].html ? CALC[f].f(r) : esc(CALC[f].f(r));
+  var d = fieldOf(m, f);
+  if (v == null || v === "") return "";
+  if (d.t === "D") return '<span class="nw">' + fd(v) + "</span>";
+  if (d.t === "$") return '<span class="nw">' + money(v) + "</span>";
+  if (f === "JobNo") return esc(v);
+  if (f === "Pct") return '<span class="bar"><i style="width:' + Math.min(100, +v) + '%"></i></span> ' + (+v) + "%";
+  if (m.chip && m.chip[v]) return '<span class="chip ' + m.chip[v] + '">' + esc(v) + "</span>";
+  if (d.t === "R") return rows(v).length + " rows";
+  if (d.t === "P") return rows(v).length ? rows(v).length + " photo(s)" : "";
+  return esc(v);
+}
+function allowed(k) { var m = M[k]; return m.who.indexOf(S.role) >= 0; }
+function shell() {
+  var keys = Object.keys(M).filter(allowed), groups = {};
+  keys.forEach(function (k) { (groups[M[k].group] = groups[M[k].group] || []).push(k); });
+  var nav = ["Field", "Project", "Office"].filter(function (g) { return groups[g]; }).map(function (g) {
+    return '<div class="ng"><span>' + g + "</span>" + groups[g].map(function (k) { return '<button data-go="' + k + '" class="' + (S.mod === k ? "on" : "") + '">' + esc(M[k].title) + "</button>"; }).join("") + "</div>"; }).join("");
+  var jobs = (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; });
+  return '<div class="gc">' +
+    '<header class="gh"><div class="gw"><img src="' + (GC.logo || "logo.png") + '" alt="Bassett Construction"><div class="who">' +
+    (S.demo ? '<label>Viewing as <select id="gc-role">' + Object.keys(ROLE_LABEL).map(function (r) { return '<option value="' + r + '"' + (r === S.role ? " selected" : "") + ">" + ROLE_LABEL[r] + "</option>"; }).join("") + "</select></label>" : esc(S.me.name) + " · " + ROLE_LABEL[S.role]) +
+    '</div></div></header><nav class="gn"><div class="gw">' + nav + "</div></nav>" +
+    '<div class="gw gb"><div class="bar1"><label>Job <select id="gc-job"><option value="">All jobs</option>' + jobs.map(function (j) { return '<option value="' + esc(j.JobNo) + '"' + (j.JobNo === S.job ? " selected" : "") + ">" + esc(j.JobNo + " " + j.JobName) + "</option>"; }).join("") + "</select></label>" +
+    (S.demo ? '<span class="demo">Sample data · changes stay in this browser · <button class="lnk" id="gc-reset">reset</button></span>' : "") + '</div><main id="gc-main"></main></div></div>';
+}
+function render() {
+  if (!allowed(S.mod)) S.mod = Object.keys(M).filter(allowed)[0];
+  ROOT.innerHTML = shell();
+  var main = E("gc-main"), m = M[S.mod];
+  ROOT.querySelectorAll("[data-go]").forEach(function (b) { b.onclick = function () { go(b.getAttribute("data-go")); }; });
+  E("gc-job").onchange = function () { S.job = this.value; render(); };
+  if (E("gc-role")) E("gc-role").onchange = function () { S.role = this.value; S.me = DEMO_ME[S.role]; S.view = "list"; render(); };
+  if (E("gc-reset")) E("gc-reset").onclick = function () { S.data = {}; seed(); boot(); };
+  main.innerHTML = '<div class="mh"><div><h1>' + esc(m.title) + '</h1><p class="mut">' + esc(m.blurb || "") + '</p></div><div id="gc-act"></div></div><div id="gc-body"><p class="mut">Loading…</p></div>';
+  var need = ["jobs", "subs", "employees"].concat(m.list ? [S.mod] : [], S.mod === "gcdaily" ? ["gate"] : []);
+  Promise.all(need.map(store.load)).then(function () {
+    if (S.view === "form") return form(m, S.rec);
+    if (S.view === "detail" && VIEWS[m.custom + "Detail"]) return VIEWS[m.custom + "Detail"](m, S.rec);
+    (VIEWS[m.custom] || listView)(m);
+  }).catch(function (e) { E("gc-body").innerHTML = '<p class="err">Could not load ' + esc(listTitle(S.mod) || m.title) + ": " + esc(e.message) + '</p><p class="mut">If this list does not exist yet, an owner runs setup.html once.</p>'; });
+}
+function go(k, view, rec) { S.mod = k; S.view = view || "list"; S.rec = rec || null; S.filter = {}; S.q = ""; if (GC.useHash) try { history.replaceState(null, "", "#" + k); } catch (e) {} render(); var t = ROOT.querySelector(".gb"); if (t && t.scrollIntoView && GC.scroll) t.scrollIntoView(); }
+GC.go = go;
+
+function scoped(k, rs) {
+  rs = rs.filter(function (r) { return !S.job || !("JobNo" in r) || r.JobNo === S.job || (k === "jobs"); });
+  if (S.role === "sub") rs = rs.filter(function (r) { var me = S.me.company; return r.AssignedSub === me || r.Sub === me || String(r.SharedWith || "").indexOf(me) >= 0; });
+  return rs;
+}
+function addBtn(m, text) { if (S.role === "sub" || !m.list) return ""; return '<button class="btn" id="gc-add">' + (text || "+ New") + "</button>"; }
+function wireAdd(m) { var b = E("gc-add"); if (b) b.onclick = function () { go(m.key, "form", null); }; }
+
+function listView(m, opts) {
+  opts = opts || {};
+  var all = scoped(m.key, S.data[m.key] || []);
+  var flt = (m.filters || []).filter(function (f) { return f !== "JobNo"; });
+  var rs = all.filter(function (r) { return flt.every(function (f) { return !S.filter[f] || r[f] === S.filter[f]; }) && (!S.q || JSON.stringify(r).toLowerCase().indexOf(S.q.toLowerCase()) >= 0); });
+  var s = m.sort || m.cols[0], desc = s[0] === "-"; s = s.replace("-", "");
+  rs.sort(function (a, b) { var x = a[s], y = b[s]; var c = (typeof x === "number" || typeof y === "number") ? (+x || 0) - (+y || 0) : String(x || "").localeCompare(String(y || "")); return desc ? -c : c; });
+  E("gc-act").innerHTML = addBtn(m);
+  wireAdd(m);
+  var cols = m.cols.filter(function (c) { return !(c === "JobNo" && S.job); });
+  var fl = flt.map(function (f) { var vals = Array.from(new Set(all.map(function (r) { return r[f]; }).filter(Boolean))).sort(); return '<select data-f="' + f + '"><option value="">' + esc(lbl(m, f)) + ": all</option>" + vals.map(function (v) { return "<option" + (S.filter[f] === v ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("") + "</select>"; }).join("");
+  E("gc-body").innerHTML = (opts.top || "") + '<div class="flt"><input id="gc-q" placeholder="Search" value="' + esc(S.q) + '">' + fl + '<span class="mut">' + rs.length + " of " + all.length + "</span></div>" +
+    '<div class="scroll"><table class="t stack"><thead><tr>' + cols.map(function (c) { return "<th>" + esc(lbl(m, c)) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    (rs.length ? rs.map(function (r) { return '<tr data-id="' + esc(r.id) + '">' + cols.map(function (c) { return '<td data-l="' + esc(lbl(m, c)) + '">' + show(m, c, r[c], r) + "</td>"; }).join("") + "</tr>"; }).join("") : '<tr><td colspan="' + cols.length + '" class="mut empty">Nothing here yet.</td></tr>') +
+    "</tbody></table></div>" + (opts.bottom || "");
+  E("gc-q").oninput = function () { S.q = this.value; var p = this.selectionStart; listView(m, opts); var q = E("gc-q"); q.focus(); q.setSelectionRange(p, p); };
+  ROOT.querySelectorAll("[data-f]").forEach(function (sel) { sel.onchange = function () { S.filter[sel.getAttribute("data-f")] = sel.value; listView(m, opts); }; });
+  ROOT.querySelectorAll("tbody tr[data-id]").forEach(function (tr) { tr.onclick = function () { var r = all.find(function (x) { return String(x.id) === tr.getAttribute("data-id"); }); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "form", r); }; });
+}
+
+/* ---------- form ---------- */
+function opts(f) {
+  if (f.t === "job") return (S.data.jobs || []).map(function (j) { return [j.JobNo, j.JobNo + " " + j.JobName]; });
+  if (f.t === "sub") return (S.data.subs || []).slice().sort(by("Company")).map(function (s) { return [s.Company, s.Company]; });
+  if (f.t === "emp") return (S.data.employees || []).filter(function (e) { return e.Active !== "No"; }).sort(by("EmployeeName")).map(function (e) { return [e.EmployeeName, e.EmployeeName]; });
+  return (f.o || []).map(function (o) { return [o, o]; });
+}
+function input(f, v, name, lock) {
+  var dis = lock ? " disabled" : "";
+  if (["job", "sub", "emp", "C"].indexOf(f.t) >= 0) { var o = opts(f); if (v && !o.some(function (x) { return x[0] === v; })) o.push([v, v]); return '<select name="' + name + '"' + dis + '><option value=""></option>' + o.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === v ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select>"; }
+  if (f.t === "M") return '<textarea name="' + name + '" rows="3"' + dis + ">" + esc(v) + "</textarea>";
+  if (f.t === "D") return '<input type="date" name="' + name + '" value="' + esc(String(v || "").slice(0, 10)) + '"' + dis + ">";
+  if (f.t === "N" || f.t === "$") return '<input type="number" step="any" inputmode="decimal" name="' + name + '" value="' + esc(v) + '"' + dis + ">";
+  return '<input name="' + name + '" value="' + esc(v) + '"' + dis + ">";
+}
+function repRow(f, r, i) { return '<div class="rr" data-i="' + i + '">' + f.f.map(function (s) { return '<label><span>' + esc(s.l || s.n) + "</span>" + input(s, r[s.n], f.n + "." + i + "." + s.n) + "</label>"; }).join("") + '<button type="button" class="x" data-del="' + f.n + '" title="Remove">×</button></div>'; }
+function form(m, rec) {
+  var isNew = !rec, r = rec ? JSON.parse(JSON.stringify(rec)) : {};
+  if (isNew) { (m.fields || []).forEach(function (f) { if (f.def) r[f.n] = f.def; if (f.n === "JobNo") r.JobNo = S.job || myJob(); if (f.t === "D" && /Date$/.test(f.n)) r[f.n] = T0;  }); if (S.preset) { Object.assign(r, S.preset); S.preset = null; } autoFill(m, r); }
+  var subEdit = S.role === "sub";
+  E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button>';
+  E("gc-back").onclick = function () { go(m.key); };
+  var html = '<form id="gc-form" class="frm">' + (m.fields || []).map(function (f) {
+    var v = r[f.n], lock = f.ro || (subEdit && ["Photos", "SubNotes", "PendingPct"].indexOf(f.n) < 0);
+    if (subEdit && f.n === "PendingPct") lock = false;
+    if (f.t === "R") return '<fieldset class="rep" data-rep="' + f.n + '"><legend>' + esc(f.l || f.n) + '</legend><div class="rrs">' + rows(v).map(function (x, i) { return repRow(f, x, i); }).join("") + '</div><button type="button" class="btn ghost sm" data-addrow="' + f.n + '">+ Add row</button></fieldset>';
+    if (f.t === "P") return '<div class="fp"><span>' + esc(f.l || f.n) + '</span><div class="ph" data-ph="' + f.n + '">' + rows(v).map(function (p) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + (/^data:image|\.(jpe?g|png|webp)$/i.test(p.url) ? '<img src="' + esc(p.url) + '" alt="">' : esc(p.name)) + "</a>"; }).join("") + '</div><input type="file" accept="image/*" multiple data-up="' + f.n + '"></div>';
+    return '<label class="' + (f.t === "M" ? "wide" : "") + '"><span>' + esc(f.l || f.n) + (f.req ? " *" : "") + "</span>" + input(f, v, f.n, lock) + "</label>";
+  }).join("") + '<div class="fa"><button class="btn" type="submit">' + (isNew ? "Save" : "Save changes") + '</button><span id="gc-msg" class="mut"></span></div></form>';
+  E("gc-body").innerHTML = html;
+  var F = E("gc-form");
+  addMics(F);
+  if (r._auto) { E("gc-msg").textContent = r._auto; delete r._auto; }
+  function collect() {
+    (m.fields || []).forEach(function (f) {
+      if (f.t === "R") { r[f.n] = Array.from(F.querySelectorAll('[data-rep="' + f.n + '"] .rr')).map(function (row) { var o = {}; f.f.forEach(function (s) { var el = row.querySelector('[name$=".' + s.n + '"]'); o[s.n] = el ? el.value : ""; }); return o; }).filter(function (o) { return Object.keys(o).some(function (k) { return o[k] !== ""; }); }); return; }
+      if (f.t === "P") return;
+      var el = F.elements[f.n]; if (el && !el.disabled) r[f.n] = el.value;
+    });
+  }
+  F.querySelectorAll("[data-addrow]").forEach(function (b) { b.onclick = function () { var f = fieldOf(m, b.getAttribute("data-addrow")), box = b.previousElementSibling; box.insertAdjacentHTML("beforeend", repRow(f, {}, box.children.length)); addMics(box.lastElementChild); }; });
+  if (m.key === "gcdaily") F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value; autoFill(m, r, true); form(m, rec && rec.id ? Object.assign({}, rec, r) : null); };
+  F.onclick = function (e) { var d = e.target.getAttribute && e.target.getAttribute("data-del"); if (d) e.target.parentNode.remove(); };
+  F.querySelectorAll("[data-up]").forEach(function (inp) { inp.onchange = async function () { var n = inp.getAttribute("data-up"); E("gc-msg").textContent = "Uploading…"; try { for (var i = 0; i < inp.files.length; i++) { var p = await store.upload(m.key, inp.files[i]); r[n] = rows(r[n]).concat([p]); F.querySelector('[data-ph="' + n + '"]').insertAdjacentHTML("beforeend", '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt=""></a>'); } E("gc-msg").textContent = "Photo added. Save to keep it."; } catch (er) { E("gc-msg").textContent = "Upload failed: " + er.message; } }; });
+  F.onsubmit = async function (e) {
+    e.preventDefault(); collect();
+    var miss = (m.fields || []).filter(function (f) { return f.req && !r[f.n]; });
+    if (miss.length) { E("gc-msg").innerHTML = '<span class="err">Fill in: ' + miss.map(function (f) { return esc(f.l || f.n); }).join(", ") + "</span>"; return; }
+    if (m.key === "schedule" && subEdit && r.PendingPct !== "") r.PendingPct = +r.PendingPct;
+    E("gc-msg").textContent = "Saving…";
+    try { var saved = await store.save(m.key, r); if (m.onSave) await m.onSave(saved, rec); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "list", VIEWS[m.custom + "Detail"] ? saved : null); }
+    catch (er) { E("gc-msg").innerHTML = '<span class="err">Not saved: ' + esc(er.message) + "</span>"; }
+  };
+}
+
+/* ---------- talk to text: a mic on every text box (Chrome, Edge, Safari; phones can also use the keyboard mic) ---------- */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function addMics(box) {
+  if (!SR || !box) return;
+  box.querySelectorAll('input:not([type]),input[type=text],textarea').forEach(function (el) {
+    if (el.disabled || el.dataset.mic) return; el.dataset.mic = 1;
+    var b = document.createElement("button"); b.type = "button"; b.className = "mic"; b.title = "Talk to type"; b.setAttribute("aria-label", "Talk to type");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>';
+    var wrap = document.createElement("span"); wrap.className = "mw"; el.parentNode.insertBefore(wrap, el); wrap.appendChild(el); wrap.appendChild(b);
+    b.onclick = function () {
+      if (b.rec) { b.rec.stop(); return; }
+      var rec = new SR(); rec.lang = "en-US"; rec.interimResults = true; rec.continuous = el.tagName === "TEXTAREA";
+      var base = el.value ? el.value.replace(/\s*$/, " ") : "";
+      rec.onresult = function (e) { var t = ""; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; t = t.trim(); if (el.tagName !== "TEXTAREA" || !base) t = t.charAt(0).toUpperCase() + t.slice(1); el.value = base + t; };
+      rec.onend = rec.onerror = function () { b.classList.remove("on"); b.rec = null; };
+      try { rec.start(); b.rec = rec; b.classList.add("on"); } catch (er) {}
+    };
+  });
+}
+
+/* ---------- automation: fill what the portal already knows, create follow-ups on save ---------- */
+function myJob() { var js = (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; }); var j = js.find(function (x) { return x.SuperName === S.me.name; }) || js[0]; return j ? j.JobNo : ""; }
+function nextNo(k, f, job) { return Math.max.apply(null, [0].concat((S.data[k] || []).filter(function (x) { return !job || x.JobNo === job; }).map(function (x) { return parseFloat(x[f]) || 0; }))) + 1; }
+function autoFill(m, r, jobChanged) {
+  var note = [];
+  if (m.key === "punch" && r.JobNo) r.ItemNo = nextNo("punch", "ItemNo", r.JobNo);
+  if (m.key === "rfis" && r.JobNo) { r.RFINo = nextNo("rfis", "RFINo", r.JobNo); r.Sent = T0; r.DueBack = addDays(T0, 7); r.RaisedBy = S.me.name; }
+  if (m.key === "changes" && r.JobNo) r.PCONo = r.PCONo || nextNo("changes", "PCONo", r.JobNo);
+  if (m.key === "submittals" && r.JobNo) r.Received = T0;
+  if (m.key === "jobs") { r.JobNo = r.JobNo || String(new Date().getFullYear()).slice(2) + "-" + pad(nextNo("jobs", "JobNo") % 1000); }
+  if (m.key === "meetings" && r.JobNo) {
+    var last = (S.data.meetings || []).filter(function (x) { return x.JobNo === r.JobNo; }).sort(by("MeetingDate")).pop();
+    r.MeetingNo = nextNo("meetings", "MeetingNo", r.JobNo); r.NextMeeting = addDays(T0, 14);
+    if (last) { r.Attendees = last.Attendees; r.ActionItems = rows(last.ActionItems).filter(function (a) { return a.Status !== "Done"; }); note.push("Attendees and " + r.ActionItems.length + " open action item(s) carried from meeting " + last.MeetingNo + "."); }
+  }
+  if (m.key === "gcdaily" && r.JobNo) {
+    var job = (S.data.jobs || []).find(function (j) { return j.JobNo === r.JobNo; }) || {};
+    r.Superintendent = (S.role === "super" ? S.me.name : job.SuperName) || S.me.name; r.WeatherImpact = r.WeatherImpact || "None";
+    var prev = (S.data.gcdaily || []).filter(function (x) { return x.JobNo === r.JobNo && x.ReportDate < r.ReportDate; }).sort(by("ReportDate")).pop();
+    var gate = (S.data.gate || []).filter(function (v) { return v.JobNo === r.JobNo && String(v.VisitDate).slice(0, 10) === r.ReportDate; });
+    var bySub = {}; gate.forEach(function (v) { if ((S.data.subs || []).some(function (s) { return s.Company === v.Company; })) bySub[v.Company] = (bySub[v.Company] || 0) + 1; });
+    var subsRows = Object.keys(bySub).map(function (c) { var s = S.data.subs.find(function (x) { return x.Company === c; }); var p = prev && rows(prev.SubsOnSite).find(function (x) { return x.Company === c; }); return { Company: c, Trade: s.Trade, Headcount: bySub[c], Hours: bySub[c] * 8, Work: p ? p.Work : "" }; });
+    if (subsRows.length) { r.SubsOnSite = subsRows; note.push(subsRows.length + " sub(s) from today's gate sign-in."); }
+    else if (prev) { r.SubsOnSite = rows(prev.SubsOnSite); note.push("Subs copied from " + fd(prev.ReportDate) + "."); }
+    if (prev) { r.SelfPerform = rows(prev.SelfPerform); r.Equipment = rows(prev.Equipment); note.push("Crew and equipment carried from " + fd(prev.ReportDate) + "; timecards replace crew hours when submitted."); }
+    var vis = gate.filter(function (v) { return !bySub[v.Company]; }); if (vis.length) r.Visitors = vis.map(function (v) { return { Name: v.PersonName, Company: v.Company, Purpose: "", Result: "" }; });
+    if (!S.demo && job.Address) weather(job.Address, r.ReportDate).then(function (w) { if (!w) return; var F = E("gc-form"); if (!F) return; ["Weather", "TempHigh", "TempLow"].forEach(function (k) { if (F.elements[k] && !F.elements[k].value) F.elements[k].value = w[k]; }); });
+    else if (S.demo) { r.Weather = r.Weather || "Clear"; r.TempHigh = r.TempHigh || 47; r.TempLow = r.TempLow || 24; note.push("Weather pulled for " + (job.Address || "the job") + "."); }
+  }
+  if (note.length) r._auto = "Filled in for you: " + note.join(" ");
+}
+async function weather(addr, date) {
+  try {
+    var g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(addr.split(",")[0]))).json(), p = (g.results || [])[0]; if (!p) return null;
+    var w = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + p.latitude + "&longitude=" + p.longitude + "&daily=temperature_2m_max,temperature_2m_min,weathercode&temperature_unit=fahrenheit&timezone=America%2FDenver&start_date=" + date + "&end_date=" + date)).json();
+    var c = w.daily.weathercode[0]; return { TempHigh: Math.round(w.daily.temperature_2m_max[0]), TempLow: Math.round(w.daily.temperature_2m_min[0]), Weather: c >= 71 && c <= 86 ? "Snow" : c >= 51 ? "Rain" : c >= 3 ? "Overcast" : c >= 1 ? "Partly cloudy" : "Clear" };
+  } catch (e) { return null; }
+}
+/* follow-ups the portal creates by itself */
+M.gcdaily.onSave = async function (r, old) {
+  await store.load("changes");
+  var have = (S.data.changes || []).map(function (c) { return c.Title; });
+  for (var d of rows(r.Directives)) if (d.PotentialChange === "Yes" && have.indexOf(d.Description) < 0)
+    await store.save("changes", { JobNo: r.JobNo, PCONo: nextNo("changes", "PCONo", r.JobNo), Title: d.Description, Source: /arch/i.test(d.From) ? "Architect directive" : "Owner directive", SourceRef: "Daily " + fd(r.ReportDate), Stage: "Potential", Notes: "Created automatically from the daily report. Directed by " + d.From + "." });
+};
+M.rfis.onSave = async function (r, old) {
+  if (r.Answered && r.Status === "Open") { r.Status = "Answered"; r.BallInCourt = "Bassett"; await store.save("rfis", r); }
+  if (r.CostImpact === "Yes") { await store.load("changes"); var ref = "RFI " + r.RFINo; if (!(S.data.changes || []).some(function (c) { return c.JobNo === r.JobNo && c.SourceRef === ref; }))
+    await store.save("changes", { JobNo: r.JobNo, PCONo: nextNo("changes", "PCONo", r.JobNo), Title: r.Subject, Source: "RFI", SourceRef: ref, Stage: "Potential", Notes: "Created automatically: RFI marked cost impact." }); }
+};
+M.submittals.onSave = async function (r) { if (r.Returned && r.Status !== "Pending" && r.BallInCourt !== "Subcontractor") { r.BallInCourt = /Revise|Rejected/.test(r.Status) ? "Subcontractor" : "Bassett"; await store.save("submittals", r); } };
+
+/* ---------- custom views ---------- */
+var VIEWS = {};
+function kpi(items) { return '<div class="kpis">' + items.map(function (k) { return '<div class="kpi' + (k.c ? " " + k.c : "") + '"' + (k.go ? ' data-go="' + k.go + '"' : "") + "><b>" + k.v + "</b><span>" + esc(k.l) + "</span></div>"; }).join("") + "</div>"; }
+function wireGo() { ROOT.querySelectorAll("#gc-body [data-go]").forEach(function (b) { b.onclick = function () { go(b.getAttribute("data-go")); }; }); }
+
+VIEWS.dashboard = async function () {
+  await Promise.all(["schedule", "rfis", "submittals", "changes", "punch", "subs", "fleet", "gcdaily", "meetings"].concat(S.demo ? [] : ["timecards"]).map(store.load));
+  var D = S.data, jobs = D.jobs.filter(function (j) { return j.Active !== "No" && (!S.job || j.JobNo === S.job); });
+  var inJob = function (r) { return jobs.some(function (j) { return j.JobNo === r.JobNo; }); };
+  var openR = D.rfis.filter(inJob).filter(function (r) { return r.Status === "Open"; }), lateR = openR.filter(function (r) { return r.DueBack && days(r.DueBack, T0) > 0; });
+  var pend = D.changes.filter(inJob).filter(function (c) { return ["Potential", "Priced", "Submitted to owner"].indexOf(c.Stage) >= 0; });
+  var appr = D.changes.filter(inJob).filter(function (c) { return c.Stage === "Owner approved"; });
+  var contract = sum(jobs, function (j) { return j.ContractValue; }), coi = D.subs.filter(function (s) { return [s.COIExpires, s.WCExpires].some(function (d) { return d && days(T0, d) <= 30; }); });
+  var rowsH = jobs.map(function (j) {
+    var a = D.schedule.filter(function (x) { return x.JobNo === j.JobNo; }), pc = weighted(a), pl = planned(a), v = pc - pl;
+    var lastDr = D.gcdaily.filter(function (d) { return d.JobNo === j.JobNo; }).map(function (d) { return d.ReportDate; }).sort().pop();
+    var co = sum(appr.filter(function (c) { return c.JobNo === j.JobNo; }), function (c) { return c.OwnerAmount; });
+    return "<tr><td data-l=\"Job\"><b>" + esc(j.JobNo) + "</b> " + esc(j.JobName) + '<div class="mut sm">' + esc(j.PMName || "") + " · " + esc(j.SuperName || "") + "</div></td>" +
+      '<td data-l="Progress"><div class="prog"><i style="width:' + pc.toFixed(0) + '%"></i><em style="left:' + Math.min(100, pl).toFixed(0) + '%" title="Planned today"></em></div><span class="nw">' + pc.toFixed(0) + "% <span class=\"" + (v < -5 ? "neg" : "mut") + '">(' + (v >= 0 ? "+" : "") + v.toFixed(0) + " vs plan)</span></span></td>" +
+      '<td data-l="Contract + COs" class="nw">' + money((+j.ContractValue || 0) + co) + "</td>" +
+      '<td data-l="Open RFIs">' + D.rfis.filter(function (r) { return r.JobNo === j.JobNo && r.Status === "Open"; }).length + "</td>" +
+      '<td data-l="Pending changes" class="nw">' + money(sum(pend.filter(function (c) { return c.JobNo === j.JobNo; }), function (c) { return c.OwnerAmount || c.EstCost; })) + "</td>" +
+      '<td data-l="Open punch">' + D.punch.filter(function (p) { return p.JobNo === j.JobNo && p.Status !== "Closed"; }).length + "</td>" +
+      '<td data-l="Last daily" class="nw ' + (lastDr && days(lastDr, T0) > 2 ? "neg" : "") + '">' + (lastDr ? fd(lastDr) : "none") + "</td>" +
+      '<td data-l="Finish" class="nw">' + fd(j.FinishDate) + "</td></tr>";
+  }).join("");
+  var hrs = sum(jobs, function (j) { return hours(j.JobNo); });
+  E("gc-act").innerHTML = "";
+  E("gc-body").innerHTML = kpi([
+    { v: money(contract + sum(appr, function (c) { return c.OwnerAmount; })), l: "Contract value incl. approved COs" },
+    { v: money(sum(pend, function (c) { return c.OwnerAmount || c.EstCost; })), l: pend.length + " pending changes", go: "changes", c: pend.length ? "amber" : "" },
+    { v: openR.length, l: "open RFIs · " + lateR.length + " past due", go: "rfis", c: lateR.length ? "red" : "" },
+    { v: coi.length, l: "subs with insurance expiring", go: "compliance", c: coi.length ? "red" : "" },
+    { v: num(hrs), l: "Bassett labor hours to date", go: "" }]) +
+    '<h2 class="h2">Jobs</h2><div class="scroll"><table class="t stack dash"><thead><tr><th>Job</th><th style="min-width:180px">Progress (bar = actual, tick = planned today)</th><th>Contract + COs</th><th>Open RFIs</th><th>Pending changes</th><th>Open punch</th><th>Last daily</th><th>Finish</th></tr></thead><tbody>' + rowsH + "</tbody></table></div>" +
+    '<div class="two"><div><h2 class="h2">Past-due RFIs</h2>' + (lateR.length ? '<ul class="lst">' + lateR.map(function (r) { return "<li><b>" + esc(r.JobNo) + " RFI " + r.RFINo + "</b> " + esc(r.Subject) + ' <span class="neg nw">' + days(r.DueBack, T0) + " days late · " + esc(r.BallInCourt) + "</span></li>"; }).join("") + "</ul>" : '<p class="mut">None.</p>') + "</div>" +
+    '<div><h2 class="h2">Open OAC action items</h2><ul class="lst">' + D.meetings.filter(inJob).flatMap(function (mt) { return rows(mt.ActionItems).filter(function (a) { return a.Status !== "Done"; }).map(function (a) { return "<li><b>" + esc(mt.JobNo) + "</b> " + esc(a.Item) + ' <span class="mut nw">' + esc(a.Owner) + " · due " + fd(a.Due) + "</span></li>"; }); }).join("") + "</ul></div></div>";
+  wireGo();
+};
+
+VIEWS.compliance = async function () {
+  await Promise.all(["subs", "fleet", "employees", "gcdaily", "jobs"].map(store.load));
+  var D = S.data, out = [];
+  function sec(title, items, empty) { return '<section class="cs"><h2 class="h2">' + esc(title) + ' <span class="chip ' + (items.length ? "red" : "green") + '">' + (items.length || "OK") + "</span></h2>" + (items.length ? '<div class="scroll"><table class="t stack"><tbody>' + items.join("") + "</tbody></table></div>" : '<p class="mut">' + empty + "</p>") + "</section>"; }
+  function line(a, b, d) { var e = expiry(d); return '<tr><td data-l="">' + a + '</td><td data-l="" class="mut">' + esc(b) + '</td><td data-l=""><span class="chip ' + e.c + '">' + esc(e.t) + "</span></td></tr>"; }
+  var ins = []; D.subs.forEach(function (s) { [["COIExpires", "General liability"], ["WCExpires", "Workers' comp"], ["AutoExpires", "Auto"]].forEach(function (p) { if (s[p[0]] && days(T0, s[p[0]]) <= 30) ins.push(line("<b>" + esc(s.Company) + "</b>", p[1], s[p[0]])); }); if (s.W9OnFile === "No") ins.push('<tr><td data-l=""><b>' + esc(s.Company) + '</b></td><td class="mut" data-l="">W-9</td><td data-l=""><span class="chip red">Missing</span></td></tr>'); });
+  var fl = []; D.fleet.filter(function (f) { return f.Status !== "Sold"; }).forEach(function (f) { [["RegExpires", "Registration"], ["InsExpires", "Insurance card"], ["InspectionDue", "Annual inspection"]].forEach(function (p) { if (f[p[0]] && days(T0, f[p[0]]) <= 30) fl.push(line("<b>" + esc(f.UnitNo) + "</b> " + esc(f.Description), p[1], f[p[0]])); }); if (f.NextServiceAt && f.Meter && f.NextServiceAt - f.Meter <= 0) fl.push('<tr><td data-l=""><b>' + esc(f.UnitNo) + "</b> " + esc(f.Description) + '</td><td class="mut" data-l="">Service</td><td data-l=""><span class="chip red">Overdue at ' + num(f.Meter) + "</span></td></tr>"); });
+  var em = []; D.employees.filter(function (e) { return e.Active !== "No"; }).forEach(function (e) { [["FirstAidExpires", "First aid / CPR"], ["DLExpires", "Driver's license"]].forEach(function (p) { if (e[p[0]] && days(T0, e[p[0]]) <= 30) em.push(line("<b>" + esc(e.EmployeeName) + "</b>", p[1], e[p[0]])); }); if ((e.Trade === "Superintendent") && e.OSHACard !== "OSHA 30") em.push('<tr><td data-l=""><b>' + esc(e.EmployeeName) + '</b></td><td class="mut" data-l="">Superintendent without OSHA 30</td><td data-l=""><span class="chip amber">Check</span></td></tr>'); });
+  var miss = [], tb = [];
+  D.jobs.filter(function (j) { return j.Active !== "No" && (!S.job || j.JobNo === S.job) && j.StartDate && days(j.StartDate, T0) > 0; }).forEach(function (j) {
+    var have = {}, talk = 0; D.gcdaily.filter(function (d) { return d.JobNo === j.JobNo; }).forEach(function (d) { have[String(d.ReportDate).slice(0, 10)] = 1; if (d.ToolboxTopic && days(d.ReportDate, T0) <= 7) talk++; });
+    for (var i = 1; i <= 10; i++) { var dt = addDays(T0, -i), wd = pd(dt).getDay(); if (wd && wd < 6 && !have[dt]) miss.push('<tr><td data-l=""><b>' + esc(j.JobNo) + "</b> " + esc(j.JobName) + '</td><td class="mut" data-l="">' + esc(j.SuperName || "") + '</td><td data-l=""><span class="chip red">No report ' + fd(dt) + "</span></td></tr>"); }
+    if (!talk) tb.push('<tr><td data-l=""><b>' + esc(j.JobNo) + "</b> " + esc(j.JobName) + '</td><td class="mut" data-l="">' + esc(j.SuperName || "") + '</td><td data-l=""><span class="chip red">No toolbox talk in 7 days</span></td></tr>');
+  });
+  var cp = D.jobs.filter(function (j) { return j.Active !== "No" && j.CertifiedPayroll === "Yes"; });
+  E("gc-act").innerHTML = '<span class="mut">As of ' + fd(T0) + "</span>";
+  E("gc-body").innerHTML = sec("Subcontractor insurance & paperwork (30-day window)", ins, "Every approved sub is covered for the next 30 days.") +
+    sec("Fleet renewals & service", fl, "No registrations, insurance cards or inspections due in 30 days.") +
+    sec("Employee certifications", em, "Nothing expiring.") +
+    sec("Missing daily reports (last 10 workdays)", miss, "Every active job has a daily report for each workday.") +
+    sec("Toolbox talks", tb, "Every active job held a toolbox talk this week.") +
+    '<section class="cs"><h2 class="h2">Certified payroll jobs</h2><p>' + (cp.length ? cp.map(function (j) { return "<b>" + esc(j.JobNo) + "</b> " + esc(j.JobName); }).join(" · ") + '<br><span class="mut">Weekly WH-347 due from Bassett and every sub on these jobs.</span>' : '<span class="mut">None.</span>') + "</p></section>";
+};
+
+VIEWS.schedule = async function (m) {
+  if (!S.demo) await store.load("timecards").catch(function () { S.data.timecards = []; });
+  var acts = scoped("schedule", S.data.schedule || []);
+  var jobs = Array.from(new Set(acts.map(function (a) { return a.JobNo; })));
+  E("gc-act").innerHTML = addBtn(m, "+ Activity"); wireAdd(m);
+  var pend = acts.filter(function (a) { return a.PendingPct !== "" && a.PendingPct != null; });
+  var html = "";
+  if (pend.length && S.role !== "sub") html += '<div class="note"><b>' + pend.length + " update(s) from subs waiting for approval</b>" + pend.map(function (a) { return '<div class="pr"><span>' + esc(a.JobNo) + " · " + esc(a.Activity) + " · " + esc(a.Sub) + ": " + (+a.Pct) + "% → <b>" + (+a.PendingPct) + '%</b></span><span><button class="btn sm" data-ok="' + esc(a.id) + '">Approve</button> <button class="btn ghost sm" data-no="' + esc(a.id) + '">Reject</button></span></div>'; }).join("") + "</div>";
+  if (S.role === "sub") html += '<p class="note">Update your % complete on any line below. Your super approves it before it counts.</p>';
+  jobs.forEach(function (jn) {
+    var a = acts.filter(function (x) { return x.JobNo === jn; }).sort(by("Start"));
+    var lo = a.map(function (x) { return x.Start; }).sort()[0], hi = a.map(function (x) { return x.Finish; }).sort().pop(), span = Math.max(1, days(lo, hi));
+    var X = function (d) { return (Math.max(0, Math.min(span, days(lo, d))) / span * 100).toFixed(2) + "%"; };
+    var months = []; for (var d = pd(lo); d <= pd(hi); d.setMonth(d.getMonth() + 1, 1)) months.push(iso(d)); months = months.filter(function (mo, i) { return i > 0 || days(lo, months[1] || hi) > span * 0.05; });
+    var pc = weighted(a), pl = planned(a);
+    html += '<section class="gantt"><div class="gh2"><h2 class="h2">' + esc(jn) + " " + esc(jobName(jn)) + '</h2><div class="gp"><b>' + pc.toFixed(0) + '%</b> complete <span class="' + (pc - pl < -5 ? "neg" : "mut") + '">planned ' + pl.toFixed(0) + '% today</span><span class="mut"> · weighted by value</span></div></div>' +
+      '<div class="gg"><div class="gr gmon"><div></div><div class="gt">' + months.map(function (mo) { return '<span style="left:' + X(mo) + '">' + pd(mo).toLocaleString("en-US", { month: "short" }) + "</span>"; }).join("") + '<i class="today" style="left:' + X(T0) + '"></i></div></div>' +
+      a.map(function (x) {
+        var hrs = x.SelfPerform === "Yes" && x.BudgetHours ? '<span class="mut sm"> · ' + num(hours(jn)) + " / " + num(x.BudgetHours) + " hrs</span>" : "";
+        var late = +x.Pct < 100 && days(x.Finish, T0) > 0;
+        return '<div class="gr" data-id="' + esc(x.id) + '"><div class="gl"><b>' + esc(x.Activity) + "</b><span class=\"mut sm\">" + esc(x.SelfPerform === "Yes" ? "Bassett" : x.Sub || x.Trade || "") + "</span>" + hrs + '</div><div class="gt"><i class="today" style="left:' + X(T0) + '"></i><div class="gbar' + (late ? " late" : "") + '" style="left:' + X(x.Start) + ";width:calc(" + X(x.Finish) + " - " + X(x.Start) + ')"><i style="width:' + Math.min(100, +x.Pct || 0) + '%"></i></div><span class="gpct' + (parseFloat(X(x.Finish)) > 88 ? " end" : "") + '" style="left:' + X(x.Finish) + '">' + (+x.Pct || 0) + "%" + (x.PendingPct !== "" && x.PendingPct != null ? " → " + x.PendingPct + "%?" : "") + "</span></div></div>";
+      }).join("") + "</div></section>";
+  });
+  E("gc-body").innerHTML = html || '<p class="mut">No activities yet.</p>';
+  ROOT.querySelectorAll(".gr[data-id]").forEach(function (r) { r.onclick = function () { go("schedule", "form", acts.find(function (a) { return a.id === r.getAttribute("data-id"); })); }; });
+  ROOT.querySelectorAll("[data-ok],[data-no]").forEach(function (b) { b.onclick = async function (e) { e.stopPropagation(); var id = b.getAttribute("data-ok") || b.getAttribute("data-no"), a = acts.find(function (x) { return x.id === id; }); if (b.hasAttribute("data-ok")) a.Pct = +a.PendingPct; a.PendingPct = ""; await store.save("schedule", a); render(); }; });
+};
+
+VIEWS.punch = function (m) {
+  var all = scoped("punch", S.data.punch || []);
+  var c = function (s) { return all.filter(function (p) { return p.Status === s; }).length; };
+  var top = kpi([{ v: c("Open"), l: "Open", c: "red" }, { v: c("Ready for review"), l: "Ready for review", c: "amber" }, { v: c("Closed"), l: "Closed" }]) +
+    (S.role === "sub" ? '<p class="note">Signed in as <b>' + esc(S.me.company) + "</b>. You only see items assigned to or shared with you. Open one, add a photo and note, and mark it ready.</p>" : "");
+  listView(m, { top: top });
+};
+VIEWS.punchDetail = function (m, r) {
+  var canClose = ["owner", "pm", "super"].indexOf(S.role) >= 0;
+  E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button>' + (S.role !== "sub" ? ' <button class="btn ghost" id="gc-edit">Edit</button>' : "");
+  E("gc-back").onclick = function () { go("punch"); };
+  if (E("gc-edit")) E("gc-edit").onclick = function () { go("punch", "form", r); };
+  E("gc-body").innerHTML = '<div class="card"><div class="ptop"><h2 class="h2">#' + esc(r.ItemNo) + " · " + esc(r.Location) + "</h2>" + show(m, "Status", r.Status) + "</div><p>" + esc(r.Description) + '</p><dl class="dl"><dt>Job</dt><dd>' + esc(r.JobNo + " " + jobName(r.JobNo)) + "</dd><dt>Assigned to</dt><dd>" + esc(r.AssignedSub) + "</dd>" + (r.SharedWith ? "<dt>Also shared with</dt><dd>" + esc(r.SharedWith) + "</dd>" : "") + "<dt>Due</dt><dd>" + fd(r.Due) + "</dd>" + (r.ClosedBy ? "<dt>Closed</dt><dd>" + esc(r.ClosedBy) + " " + fd(r.ClosedOn) + "</dd>" : "") + "</dl>" +
+    '<div class="ph">' + rows(r.Photos).map(function (p) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt=""></a>'; }).join("") + "</div>" +
+    (r.Status !== "Closed" ? '<label class="wide"><span>Notes from the sub</span><textarea id="pn" rows="3">' + esc(r.SubNotes) + '</textarea></label><label class="up"><span>Add photo</span><input type="file" accept="image/*" id="pu"></label><div class="fa">' +
+      (S.role === "sub" ? '<button class="btn" id="pr">Mark ready for review</button>' : "") +
+      (canClose ? '<button class="btn" id="pc">Close item</button> <button class="btn ghost" id="pj">Send back to sub</button>' : "") + '<span id="gc-msg" class="mut"></span></div>' : '<p class="mut">' + esc(r.SubNotes) + "</p>") + "</div>";
+  async function save(st) { r.SubNotes = E("pn").value; if (st) r.Status = st; if (st === "Closed") { r.ClosedBy = S.me.name; r.ClosedOn = T0; } E("gc-msg").textContent = "Saving…"; await store.save("punch", r); go("punch", "detail", r); }
+  if (E("pu")) E("pu").onchange = async function () { E("gc-msg").textContent = "Uploading…"; var p = await store.upload("punch", this.files[0]); r.Photos = rows(r.Photos).concat([p]); await save(); };
+  if (E("pr")) E("pr").onclick = function () { save("Ready for review"); };
+  if (E("pc")) E("pc").onclick = function () { save("Closed"); };
+  if (E("pj")) E("pj").onclick = function () { save("Open"); };
+};
+
+VIEWS.changes = function (m) {
+  var all = scoped("changes", S.data.changes || []);
+  var st = ["Potential", "Priced", "Submitted to owner", "Owner approved"];
+  var top = '<div class="pipe">' + st.map(function (s) { var a = all.filter(function (c) { return c.Stage === s; }); return '<div><span>' + esc(s) + "</span><b>" + money(sum(a, function (c) { return c.OwnerAmount || c.EstCost; })) + '</b><span class="mut">' + a.length + " item(s)</span></div>"; }).join("") + "</div>";
+  var appr = all.filter(function (c) { return c.Stage === "Owner approved"; });
+  top += '<p class="mut">Approved: owner COs ' + money(sum(appr, function (c) { return c.OwnerAmount; })) + " · sub COs " + money(sum(appr, function (c) { return c.SubAmount; })) + " · margin " + money(sum(appr, function (c) { return c.OwnerAmount - (c.SubAmount || 0); })) + "</p>";
+  listView(m, { top: top });
+};
+
+VIEWS.meetings = function (m) {
+  var all = scoped("meetings", S.data.meetings || []);
+  var open = all.flatMap(function (mt) { return rows(mt.ActionItems).filter(function (a) { return a.Status !== "Done"; }).map(function (a) { return { a: a, mt: mt }; }); });
+  listView(m, { bottom: '<h2 class="h2">Open action items</h2><div class="scroll"><table class="t stack"><thead><tr><th>Job</th><th>Item</th><th>Who</th><th>Due</th></tr></thead><tbody>' + open.map(function (o) { var late = days(o.a.Due, T0) > 0; return '<tr><td data-l="Job">' + esc(o.mt.JobNo) + '</td><td data-l="Item">' + esc(o.a.Item) + '</td><td data-l="Who">' + esc(o.a.Owner) + '</td><td data-l="Due" class="nw ' + (late ? "neg" : "") + '">' + fd(o.a.Due) + "</td></tr>"; }).join("") + "</tbody></table></div>" });
+};
+
+VIEWS.gcdaily = function (m) { listView(m); };
+VIEWS.gcdailyDetail = function (m, r) {
+  E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button> <button class="btn ghost" id="gc-edit">Edit</button> <button class="btn" id="gc-pr">Print / PDF</button>';
+  E("gc-back").onclick = function () { go("gcdaily"); }; E("gc-edit").onclick = function () { go("gcdaily", "form", r); }; E("gc-pr").onclick = function () { try { window.print(); } catch (e) {} };
+  function tbl(title, data, cols) { data = rows(data); if (!data.length) return ""; return "<h3>" + esc(title) + '</h3><div class="scroll"><table class="t"><thead><tr>' + cols.map(function (c) { return "<th>" + esc(c[1]) + "</th>"; }).join("") + "</tr></thead><tbody>" + data.map(function (x) { return "<tr>" + cols.map(function (c) { return "<td>" + esc(x[c[0]]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>"; }
+  var subs = rows(r.SubsOnSite), sp = rows(r.SelfPerform);
+  var men = sum(subs, function (s) { return s.Headcount; }) + sp.length, hrs = sum(subs, function (s) { return s.Hours; }) + sum(sp, function (s) { return s.Hours; });
+  var dir = rows(r.Directives).filter(function (d) { return d.PotentialChange === "Yes"; });
+  E("gc-body").innerHTML = '<article class="report"><header><img src="' + (GC.logo || "logo.png") + '" alt=""><div><h2>Daily Report</h2><div>' + esc(r.JobNo + " · " + jobName(r.JobNo)) + "</div><div>" + pd(r.ReportDate).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + "</div></div></header>" +
+    kpi([{ v: men, l: "workers on site" }, { v: num(hrs), l: "man-hours" }, { v: subs.length, l: "subcontractors" }, { v: esc(r.Weather || "") + (r.TempHigh ? " " + r.TempHigh + "°" : ""), l: "weather · " + (r.WeatherImpact || "no impact") }]) +
+    (r.WorkSummary ? "<h3>Summary</h3><p>" + esc(r.WorkSummary) + "</p>" : "") +
+    tbl("Subcontractors on site", subs, [["Company", "Company"], ["Trade", "Trade"], ["Headcount", "Crew"], ["Hours", "Hours"], ["Work", "Work performed"]]) +
+    tbl("Bassett crew", sp, [["Name", "Name"], ["Hours", "Hours"], ["Work", "Work performed"]]) +
+    tbl("Visitors & inspections", r.Visitors, [["Name", "Name"], ["Company", "Company"], ["Purpose", "Purpose"], ["Result", "Result"]]) +
+    tbl("Deliveries", r.Deliveries, [["Supplier", "Supplier"], ["Material", "Material"], ["Ticket", "Ticket"]]) +
+    tbl("Equipment", r.Equipment, [["Unit", "Unit"], ["Owner", "Owned by"], ["Hours", "Hours"]]) +
+    tbl("Delays", r.Delays, [["Description", "Description"], ["Responsible", "Responsible"], ["HoursLost", "Hours lost"]]) +
+    tbl("Owner / architect directives", r.Directives, [["From", "From"], ["Description", "Description"], ["PotentialChange", "Potential change"]]) +
+    (dir.length && S.role !== "sub" ? '<p class="note">' + dir.length + ' directive(s) flagged as potential change were added to Change Tracking automatically. <button class="btn sm" id="gc-pco">View</button></p>' : "") +
+    "<h3>Safety</h3><p>Toolbox talk: " + esc(r.ToolboxTopic || "none recorded") + "<br>Incidents / near misses: " + esc(r.Incidents || "none") + "</p>" +
+    (rows(r.Photos).length ? '<h3>Photos</h3><div class="ph">' + rows(r.Photos).map(function (p) { return '<img src="' + esc(p.url) + '" alt="">'; }).join("") + "</div>" : "") +
+    (r.Notes ? "<h3>Notes</h3><p>" + esc(r.Notes) + "</p>" : "") + '<footer class="mut">Prepared by ' + esc(r.Superintendent || "") + " · Bassett Construction Company · Pueblo, Colorado</footer></article>";
+  if (E("gc-pco")) E("gc-pco").onclick = function () { go("changes"); };
+};
+
+VIEWS.gate = function (m) {
+  var job = S.job || ((S.data.jobs || [])[0] || {}).JobNo || "";
+  var on = (S.data.gate || []).filter(function (v) { return v.JobNo === job && String(v.VisitDate).slice(0, 10) === T0; });
+  E("gc-act").innerHTML = "";
+  E("gc-body").innerHTML = '<div class="kiosk"><div class="kin"><h2 class="h2">Sign in to ' + esc(jobName(job)) + '</h2><form id="kf"><label><span>Your name</span><input name="PersonName" required autocomplete="off"></label><label><span>Company</span><input name="Company" list="kco" required autocomplete="off"><datalist id="kco">' + (S.data.subs || []).map(function (s) { return "<option>" + esc(s.Company) + "</option>"; }).join("") + '</datalist></label><label><span>Phone</span><input name="Phone" inputmode="tel"></label><label class="ck"><input type="checkbox" name="Orientation" required> I have completed site orientation and will wear required PPE.</label><button class="btn big">Sign in</button><span id="gc-msg" class="mut"></span></form></div>' +
+    '<div class="kon"><h2 class="h2">On site now · ' + on.filter(function (v) { return !v.TimeOut; }).length + '</h2><ul class="lst">' + on.map(function (v) { return "<li><span><b>" + esc(v.PersonName) + "</b> " + esc(v.Company) + '<br><span class="mut sm">In ' + esc(v.TimeIn) + (v.TimeOut ? " · out " + esc(v.TimeOut) : "") + "</span></span>" + (v.TimeOut ? "" : '<button class="btn ghost sm" data-out="' + esc(v.id) + '">Sign out</button>') + "</li>"; }).join("") + "</ul></div></div>";
+  var tm = function () { return new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
+  E("kf").onsubmit = async function (e) { e.preventDefault(); var F = this; await store.save("gate", { JobNo: job, VisitDate: T0, PersonName: F.PersonName.value, Company: F.Company.value, Phone: F.Phone.value, TimeIn: tm(), TimeOut: "", Orientation: "Yes" }); render(); };
+  ROOT.querySelectorAll("[data-out]").forEach(function (b) { b.onclick = async function () { var v = on.find(function (x) { return x.id === b.getAttribute("data-out"); }); v.TimeOut = tm(); await store.save("gate", v); render(); }; });
+};
+
+/* ---------- website feed: jobs marked "Show on website" → projects.json ---------- */
+GC.projectsJson = function (jobs) {
+  return (jobs || S.data.jobs || []).filter(function (j) { return j.WebPublish === "Yes"; }).map(function (j) {
+    return { title: j.WebTitle || j.JobName, client: j.OwnerClient || "", location: j.Address || "", market: j.WebSector || "", status: j.WebStatus || (j.Active === "No" ? "Completed" : "In progress"), description: j.WebBlurb || "", photo: (rows(j.WebPhoto)[0] || {}).url || "" };
+  });
+};
+
+/* ---------- SharePoint schema for setup.html ---------- */
+GC.schema = function () {
+  var out = {};
+  Object.keys(M).forEach(function (k) {
+    var m = M[k]; if (!m.fields || !m.fields.length) return;
+    out[k] = m.fields.map(function (f) { var c = { T: "T", M: "M", N: "N", $: "N", D: "Do", job: "T", sub: "T", emp: "T", R: "M", P: "M" }[f.t] || ("C" + f.o.join("/")); return f.n + "~" + c + (f.idx ? "*" : ""); });
+  });
+  return out;
+};
+GC.listNames = function () { var o = {}; Object.keys(M).forEach(function (k) { if (M[k].list) o[k] = M[k].list; }); return o; };
+
+/* ---------- start ---------- */
+var DEMO_ME = { owner: { name: "Ross Bassett", email: "rosss@bassettconstruction.net" }, admin: { name: "Kathy Kochanowski" }, pm: { name: "Rhet French" }, super: { name: "Gerald Pfirsch" }, sub: { name: "Beth Adair", company: "Rocky Mtn Doors & Hardware" } };
+async function realSignIn() {
+  MSAL = new msal.PublicClientApplication({ auth: { clientId: APP.clientId, authority: "https://login.microsoftonline.com/" + APP.tenantId, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: "localStorage" } });
+  try { await MSAL.handleRedirectPromise(); } catch (e) {}
+  var acct = MSAL.getAllAccounts()[0];
+  if (!acct) { MSAL.loginRedirect({ scopes: SCOPES }); return false; }
+  MSAL.setActiveAccount(acct);
+  try { TOK = (await MSAL.acquireTokenSilent({ scopes: SCOPES, account: acct })).accessToken; } catch (e) { MSAL.acquireTokenRedirect({ scopes: SCOPES, account: acct }); return false; }
+  var email = (acct.username || "").toLowerCase();
+  S.me = { name: acct.name || email, email: email };
+  var emps = await store.load("employees").catch(function () { return []; });
+  var e = emps.find(function (x) { return String(x.LoginEmail || "").toLowerCase() === email; });
+  var owners = (APP.owners || []).map(function (x) { return x.toLowerCase(); });
+  if (owners.indexOf(email) >= 0 || (e && e.Owner === "Yes")) S.role = "owner";
+  else if (e && e.PM === "Yes") S.role = "pm";
+  else if (e && e.Admin === "Yes") S.role = "admin";
+  else if (e && e.Foreman === "Yes") S.role = "super";
+  else if (!APP.emailRe.test(email)) { var subs = await store.load("subs").catch(function () { return []; }); var s = subs.find(function (x) { return String(x.Email || "").toLowerCase() === email; }); if (!s) throw new Error("This sign-in isn't set up for the portal yet. Ask your Bassett superintendent."); S.role = "sub"; S.me.company = s.Company; }
+  else S.role = "super";
+  if (e) S.me.name = e.EmployeeName;
+  return true;
+}
+async function boot() { render(); }
+GC.mount = async function (el, o) {
+  o = o || {}; ROOT = el; GC.logo = o.logo; GC.useHash = !!o.hash; GC.scroll = !!o.scroll;
+  S.demo = !!o.demo || !window.APP || !APP.clientId || /[?&]demo/.test(location.search);
+  S.mod = o.start || (o.hash && location.hash.slice(1)) || "dashboard"; S.view = "list"; S.rec = null; S.role = o.role || "owner";
+  if (S.demo) { S.me = DEMO_ME[S.role]; return boot(); }
+  ROOT.innerHTML = '<p class="mut" style="padding:24px">Signing in…</p>';
+  try { if (await realSignIn()) boot(); } catch (e) { ROOT.innerHTML = '<p class="err" style="padding:24px">' + esc(e.message) + "</p>"; }
+};
+})();

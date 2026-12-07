@@ -23,6 +23,7 @@ td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
 pre{white-space:pre-wrap;font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:320px;overflow:auto}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/gc.js"></script>
 </head>
 <body>
 <header><div class="row"><img src="/logo.png" alt=""><div><h1>Portal Setup</h1><div id="who" style="font-size:12px;opacity:.9"></div></div></div></header>
@@ -47,6 +48,14 @@ var SCHEMA = {
  dailylogs:["LogDate~Do*","Project~T","SubmittedBy~T","ForemanSuper~T","Weather~T","Temperature~T","WeatherImpactedWork~T","WeatherImpactDetail~M","CrewOnSite~M","TotalWorkers~N","RegularManHours~N","OvertimeManHours~N","LaborNotes~M","ActivityStatus~T","WorkPerformed~M","AreasLocations~T","Quantities~T","Equipment~M","DeliveriesReceived~M","ShortagesBackorders~T","Subcontractors~T","VisitorsInspectors~T","ToolboxTalkHeld~T","SafetyTopic~T","IncidentsNearMisses~M","SafetyNotes~T","InspectionsTests~M","QualityIssuesRework~M","ChallengeStatus~T","ChallengesDelays~M","DelayCause~T","DirectedOutOfScope~T","LookAheadStatus~T","NextDayPlan~M","Photos~T","AdditionalNotes~M","Certified~T","Signature~T","SubmittedAt~T","LoginEmail~T*","EscalatedTo~T","LogText~M","LateSubmission~T","Craft~T","PhotoPaths~M","ReportHTML~M"],
  drafts:["LoginEmail~T*","FormKey~T","Page~T","Label~T","SavedAt~N","Device~T","DraftJSON~M"]
 };
+/* add every GC module list (and the extra columns the GC tools use on Employee Master / Jobs) */
+(function(){ var gs=GC.schema(), names=GC.listNames();
+  Object.keys(gs).forEach(function(k){
+    if(!APP.lists[k]) APP.lists[k]=names[k]||k;
+    if(!SCHEMA[k]) SCHEMA[k]=gs[k];
+    else gs[k].forEach(function(spec){ var n=spec.split("~")[0]; if(!SCHEMA[k].some(function(x){ return x.split("~")[0]===n; })) SCHEMA[k].push(spec); });
+  });
+})();
 var SCOPE="https://graph.microsoft.com/Sites.Manage.All", G="https://graph.microsoft.com/v1.0/";
 var msalInstance=new msal.PublicClientApplication({auth:{clientId:APP.clientId,authority:"https://login.microsoftonline.com/"+APP.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
 var TOK="", SITE_ID="";

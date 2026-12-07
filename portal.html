@@ -171,6 +171,9 @@ var MYDAY={
  svc:{t:"Service",k:["service","bechtel","pmvisit","startup","equip","mytasks"]},
  crew:{t:"Crew",k:["mytasks","toolbox","closecall","fuel","absence","expense"]}
 };
+if(APP.extraTools) Object.keys(APP.extraTools).forEach(function(k){ T[k]=APP.extraTools[k]; });
+if(APP.sections) SECTIONS=APP.sections;
+if(APP.myday) Object.keys(APP.myday).forEach(function(k){ MYDAY[k]=APP.myday[k]; });
 var ROLE={owner:false,admin:false,pm:false,foreman:false,shop:false,svc:false}, ME_EMAIL="", PICK=null;
 function can(w){ var r=ROLE; if(!w||w==="all") return true; if(w==="owner") return r.owner; if(r.admin) return true;
   if(w==="pm") return r.pm; if(w==="lead") return r.pm||r.foreman; if(w==="task") return r.pm||r.foreman||r.shop; if(w==="billout") return r.shop||r.foreman; if(w==="shop") return r.shop; if(w==="svcadm") return r.svc; return false; }

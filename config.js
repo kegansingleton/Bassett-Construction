@@ -21,8 +21,38 @@ window.APP = {
   pms: [],
   svc: [],
 
-  /* Portal menu: only these tools show */
-  tools: ["timecard", "dailylog", "mysubs", "curjobs", "jobsetup", "employees"],
+  /* Portal menu: Vision-built tools that ship with Bassett */
+  tools: ["timecard", "mysubs", "curjobs", "jobsetup"],
+
+  /* CM/GC tools (gc.html). gc.html also checks each person's role itself. */
+  extraTools: {
+    gcdaily:   { h: "/gc.html#gcdaily",    i: "&#128221;", n: "GC Daily Report",    s: "Subs, crew, delays, directives" },
+    punch:     { h: "/gc.html#punch",      i: "&#9989;",   n: "Punch List",         s: "Shared with subs, photos to close" },
+    schedule:  { h: "/gc.html#schedule",   i: "&#128197;", n: "Schedule & Progress", s: "% complete by trade, Gantt" },
+    gate:      { h: "/gc.html#gate",       i: "&#128682;", n: "Gate Sign-In",       s: "Kiosk for everyone on site" },
+    rfis:      { h: "/gc.html#rfis",       i: "&#10067;",  n: "RFI Log",            s: "Ball in court, days open" },
+    submittals:{ h: "/gc.html#submittals", i: "&#128230;", n: "Submittal Log",      s: "Spec section, turnaround" },
+    changes:   { h: "/gc.html#changes",    i: "&#128178;", n: "Change Tracking",    s: "PCO → owner CO → sub CO" },
+    meetings:  { h: "/gc.html#meetings",   i: "&#128101;", n: "OAC Meetings",       s: "Minutes and action items" },
+    dashboard: { h: "/gc.html#dashboard",  i: "&#128200;", n: "Owner Dashboard",    s: "Every job at a glance", w: "owner" },
+    compliance:{ h: "/gc.html#compliance", i: "&#128737;", n: "Compliance Report",  s: "COIs, fleet, certs, dailies" },
+    subs:      { h: "/gc.html#subs",       i: "&#127959;", n: "Subcontractors",     s: "Directory and insurance" },
+    fleet:     { h: "/gc.html#fleet",      i: "&#128665;", n: "Fleet & Equipment",  s: "Units, renewals, service" },
+    employees: { h: "/gc.html#employees",  i: "&#128100;", n: "Employee Setup",     s: "Roles: owner, admin, PM, super" },
+    webjobs:   { h: "/gc.html#jobs",       i: "&#127760;", n: "Jobs & Website",     s: "Publish projects to the site" }
+  },
+  sections: [
+    ["Field", ["timecard", "gcdaily", "punch", "schedule", "gate", "mysubs"]],
+    ["Project", ["rfis", "submittals", "changes", "meetings", "curjobs"]],
+    ["Management", ["dashboard", "compliance"]],
+    ["Office setup", ["employees", "subs", "fleet", "webjobs", "jobsetup"]]
+  ],
+  myday: {
+    owner:   { t: "Owner",   k: ["dashboard", "compliance", "changes", "rfis", "schedule", "subs"] },
+    office:  { t: "Office",  k: ["employees", "subs", "fleet", "compliance", "webjobs", "timecard"] },
+    pm:      { t: "PM",      k: ["schedule", "rfis", "submittals", "changes", "meetings", "punch"] },
+    foreman: { t: "Super",   k: ["gcdaily", "timecard", "gate", "punch", "schedule", "rfis"] }
+  },
 
   /* SharePoint list names (create the lists with exactly these names) */
   lists: {
@@ -34,7 +64,10 @@ window.APP = {
     lookaheads: "Weekly 2-Week Look Ahead",
     actions: "Action Items",
     service: "Service Reports",
-    drafts: "Form Drafts"
+    drafts: "Form Drafts",
+    gcdaily: "GC Daily Reports", punch: "Punch Items", schedule: "Schedule Activities", rfis: "RFIs",
+    submittals: "Submittals", changes: "Change Events", meetings: "OAC Meetings", gate: "Gate Log",
+    subs: "Subcontractors", fleet: "Fleet"
   }
 };
 APP.emailRe = new RegExp("@" + APP.emailDomain.replace(/\./g, "\\.") + "$", "i");

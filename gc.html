@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8f0f14">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Bassett Portal</title>
+<link rel="stylesheet" href="/gc.css?v=1">
+<style>html,body{margin:0;background:#f6f7f9}</style>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="/gc.js?v=1"></script>
+<script>GC.mount(document.getElementById("app"), { hash: true, logo: "/logo.png" }); window.addEventListener("hashchange", function () { var k = location.hash.slice(1); if (GC.modules[k]) GC.go(k); });</script>
+</body>
+</html>
