@@ -173,3 +173,9 @@
   body.gc-printing .qrsign .qrjob{font-size:26px}
   body.gc-printing .qrsign p{font-size:20px}
 }
+
+.gc .jsheet td{vertical-align:middle}.gc .jsheet input,.gc .jsheet select{padding:4px 6px;font-size:13px}.gc .jsheet select{width:140px;min-width:140px}.gc .jsheet td:nth-child(2){min-width:190px}.gc .jsheet td.c{text-align:center}.gc .jsheet input[type=checkbox]{width:20px;height:20px}
+.gc .ctrow{display:grid;grid-template-columns:150px 1fr 110px 44px;gap:10px;align-items:center;margin:6px 0}.gc .ctbar{background:#f1f3f5;border-radius:4px;height:12px;overflow:hidden}.gc .ctbar i{display:block;height:100%}
+.gc .fchart{width:100%;height:auto;display:block}.gc .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-bottom:6px}.gc .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.gc .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 0 14px}.gc .tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.gc .tile .n{font-size:22px;font-weight:800}.gc .tile .l{font-size:12px;color:var(--mut)}
+.gc .flt select,.gc .flt label input{width:auto}.gc .flt{flex-wrap:wrap}

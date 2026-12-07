@@ -22,7 +22,9 @@ window.APP = {
   svc: [],
 
   /* Portal menu: Vision-built tools that ship with Bassett */
-  tools: ["timecard", "mysubs", "curjobs", "jobsetup", "tcadmin", "phasecodes", "actions", "mytasks"],
+  tools: ["timecard", "mysubs", "curjobs", "jobsetup", "tcadmin", "phasecodes", "actions", "mytasks",
+          "lookahead", "lareview", "toolbox", "incident", "closecall", "training", "certs", "fuel", "fleetfuel",
+          "rentals", "transmittal", "files", "sds", "sop", "writeup", "bids", "absence"],
 
   /* CM/GC tools (gc.html). gc.html also checks each person's role itself. */
   extraTools: {
@@ -37,16 +39,19 @@ window.APP = {
     dashboard: { h: "/gc.html#dashboard",  i: "&#128200;", n: "Owner Dashboard",    s: "Every job at a glance", w: "owner" },
     compliance:{ h: "/gc.html#compliance", i: "&#128737;", n: "Compliance Report",  s: "COIs, fleet, certs, dailies" },
     subs:      { h: "/gc.html#subs",       i: "&#127959;", n: "Subcontractors",     s: "Directory and insurance" },
-    fleet:     { h: "/gc.html#fleet",      i: "&#128665;", n: "Fleet & Equipment",  s: "Units, renewals, service" },
     employees: { h: "/employees.html",     i: "&#128100;", n: "Employee Setup",     s: "Drop the Vista CSV, set roles" },
     mytasks:   { h: "/mytasks.html",       i: "&#128204;", n: "My Items",           s: "Everything assigned to you" },
+    budgets:   { h: "/gc.html#budget",     i: "&#128181;", n: "Job Budgets",        s: "Load Viewpoint estimate; sets timecard phases", w: "pm" },
+    forecast:  { h: "/gc.html#forecast",   i: "&#128200;", n: "Revenue Forecast",   s: "FY Apr–Mar: revenue, cost, margin", w: "owner" },
     webjobs:   { h: "/gc.html#jobs",       i: "&#127760;", n: "Jobs & Website",     s: "Publish projects to the site" }
   },
   sections: [
-    ["Field", ["timecard", "gcdaily", "punch", "schedule", "gate", "mysubs"]],
-    ["Project", ["actions", "mytasks", "rfis", "submittals", "changes", "meetings", "curjobs"]],
-    ["Management", ["dashboard", "compliance"]],
-    ["Office setup", ["employees", "tcadmin", "jobsetup", "phasecodes", "subs", "fleet", "webjobs"]]
+    ["Field", ["timecard", "gcdaily", "punch", "schedule", "gate", "lookahead", "rentals", "fuel", "mysubs"]],
+    ["Project", ["actions", "mytasks", "rfis", "submittals", "changes", "meetings", "transmittal", "files", "curjobs"]],
+    ["Safety & training", ["toolbox", "incident", "closecall", "training", "certs", "sds"]],
+    ["HR & documents", ["absence", "writeup", "sop"]],
+    ["Management", ["dashboard", "forecast", "compliance", "lareview", "bids", "fleetfuel"]],
+    ["Office setup", ["employees", "tcadmin", "jobsetup", "budgets", "phasecodes", "subs", "webjobs"]]
   ],
   myday: {
     owner:   { t: "Owner",   k: ["dashboard", "mytasks", "actions", "compliance", "changes", "schedule"] },
@@ -68,7 +73,11 @@ window.APP = {
     drafts: "Form Drafts",
     gcdaily: "GC Daily Reports", punch: "Punch Items", schedule: "Schedule Activities", rfis: "RFIs",
     submittals: "Submittals", changes: "Change Events", meetings: "OAC Meetings", gate: "Gate Log",
-    subs: "Subcontractors", fleet: "Fleet", feedback: "Portal Feedback", absence: "Absence Requests", payrollsheet: "Payroll Sheet"
+    subs: "Subcontractors", fleet: "Fleet", feedback: "Portal Feedback", absence: "Absence Requests", payrollsheet: "Payroll Sheet",
+    bids: "Bid Log", certs: "Certifications", closecall: "Close Call Reports", safetystats: "Safety Stats", incident: "Incident Reports",
+    rentals: "Equipment Rentals", toolboxsign: "Toolbox Talk Sign-Ins", toolboxtalks: "Toolbox Talks", training: "Training Sessions",
+    transmittal: "Transmittals", fuel: "Vehicle Fuel Reports", writeup: "Employee Write-Ups", writeuptally: "Write-Up Tally",
+    budget: "Job Budget"
   }
 };
 APP.emailRe = new RegExp("@" + APP.emailDomain.replace(/\./g, "\\.") + "$", "i");

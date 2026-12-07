@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Bassett Construction — Training Sign-In</title>
+<style>
+:root{--vm:#d7191f;--vm2:#8f0f14;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7;--ok:#15803d;--okbg:#dcfce7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+header{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header .row{display:flex;align-items:center;gap:12px}
+header img{height:38px;width:auto;background:#fff;border-radius:8px;padding:4px 6px;box-shadow:0 1px 3px rgba(0,0,0,.2);flex:0 0 auto}
+header h1{margin:0;font-size:18px;font-weight:700}header .who{font-size:12px;opacity:.9;margin-top:2px}
+.wrap{max-width:700px;margin:0 auto;padding:14px 12px 120px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card h2{margin:0 0 10px;font-size:15px;font-weight:700;color:var(--vm2);display:flex;align-items:center;gap:8px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:8px 0 4px}
+input[type=date],input[type=text],textarea{width:100%;padding:11px;font-size:16px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-family:inherit}
+textarea{min-height:70px;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.crewbox{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:9px;margin-top:8px}
+.crewrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #f1f2f4;font-size:15px}
+.crewrow:last-child{border-bottom:0}.crewrow input{width:20px;height:20px;flex:0 0 auto}.crewrow .num{color:var(--mut);font-size:12px;margin-left:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:#fbe9ec;color:var(--vm2);border:1px solid #f5c6c2;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.count{font-size:13px;color:var(--vm2);font-weight:700;margin-top:6px}
+.req{color:var(--vm)}
+.btn{display:block;width:100%;padding:13px;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;background:var(--vm);color:#fff}
+.btn:disabled{opacity:.5}
+.load{text-align:center;color:var(--mut);padding:20px;font-size:14px}
+.foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 12px;z-index:40}.foot .inner{max-width:700px;margin:0 auto}
+.gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--vm),var(--vm2));display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center;padding:24px}
+.gate .box{max-width:340px}.gate img{height:74px;width:auto;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.gate h1{font-size:22px;margin:0 0 6px}.gate p{opacity:.9;font-size:14px;margin:0 0 20px}
+.gate button{background:#fff;color:var(--vm2);border:none;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
+.msg{padding:12px;border-radius:9px;font-size:14px;margin:10px 0;display:none}
+.msg.ok{background:var(--okbg);color:var(--ok);display:block}.msg.err{background:#fde8e8;color:#b91c1c;display:block}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/report.js"></script>
+<script src="/draft.js"></script>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bassett">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+</head>
+<body>
+<div id="gate" class="gate"><div class="box">
+  <img src="/logo.png" alt="Bassett Construction">
+  <h1>Bassett Construction</h1><p>Training Sign-In. Sign in with your Bassett Construction account to log a session.</p>
+  <button id="signin">Sign in with Microsoft</button><div id="gateMsg" style="margin-top:14px;font-size:13px;opacity:.9"></div>
+</div></div>
+<header><div class="row">
+  <img src="/logo.png" alt="Bassett Construction">
+  <div><h1>Training Sign-In</h1><div class="who" id="who"></div></div>
+</div></header>
+<div class="wrap" id="app" style="display:none">
+  <div class="card">
+    <h2><span class="n">1</span> Session</h2>
+    <label>Training topic <span class="req">*</span></label><input type="text" id="topic" placeholder="e.g. Ladder Safety / Fall Protection">
+    <div class="grid2">
+      <div><label>Date <span class="req">*</span></label><input type="date" id="tDate"></div>
+      <div><label>Instructor <span class="req">*</span></label><input type="text" id="instructor"></div>
+    </div>
+    <label>Location</label><input type="text" id="loc" list="joblist" placeholder="Pick job, or Shop / room"><datalist id="joblist"></datalist>
+  </div>
+  <div class="card">
+    <h2><span class="n">2</span> Attendees <span class="req">*</span></h2>
+    <div id="loading" class="load">Loading crew list...</div>
+    <div id="crewWrap" style="display:none">
+      <input type="text" class="search" id="crewSearch" placeholder="Search name or number...">
+      <div class="crewbox" id="crewBox"></div>
+      <div class="count" id="count">0 selected</div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2><span class="n">3</span> Notes</h2>
+    <textarea id="notes" placeholder="Optional notes about the session"></textarea>
+  </div>
+  <div class="msg" id="msg"></div>
+</div>
+<div class="foot" id="foot" style="display:none"><div class="inner"><button class="btn" id="submitBtn">Submit sign-in sheet</button></div></div>
+<script>
+var GRAPH_SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var SITE=APP.site;
+var LIST=APP.list("training");
+var EMP_LIST=APP.list("employees");
+var GRAPH_ITEMS_URL="https://graph.microsoft.com/v1.0/sites/"+SITE+"/lists/"+LIST+"/items";
+/* v1.8: resilient upload - 20s timeout + retry on network/5xx/429 */
+function vmPost(url,token,body,ms){return new Promise(function(resolve,reject){var ctl=("AbortController"in window)?new AbortController():null;var done=false;var to=setTimeout(function(){done=true;if(ctl){try{ctl.abort();}catch(e){}}reject(new Error("timed out"));},ms||20000);var opts={method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)};if(ctl)opts.signal=ctl.signal;fetch(url,opts).then(function(r){if(!r.ok){return r.text().then(function(t){var err=new Error("HTTP "+r.status+" "+t.slice(0,200));err.httpStatus=r.status;throw err;});}return r.json();}).then(function(j){if(done)return;clearTimeout(to);resolve(j);},function(e){if(done)return;clearTimeout(to);reject(e);});});}
+function vmPostRetry(url,token,body){var n=0,max=3;function go(){n++;return vmPost(url,token,body,20000).catch(function(e){var s=e.httpStatus;var transient=(s===undefined)||(s>=500)||(s===429);if(transient&&n<max){return new Promise(function(res){setTimeout(res,1200*n);}).then(go);}throw e;});}return go();}
+
+/* --- Live job list (same source the timecards pull from) --- */
+var JOBS_URL="https://graph.microsoft.com/v1.0/sites/"+SITE+("/lists/"+(APP.list("jobtasks"))+"/items?$expand=fields($select=JobNo,JobName,Active)&$top=999");
+function fillJobList(arr){var dl=document.getElementById("joblist");if(!dl)return;dl.innerHTML=arr.map(function(s){return '<option value="'+String(s).replace(/"/g,'&quot;').replace(/</g,'&lt;')+'"></option>';}).join("");}
+var RTOKEN=null;function jobsCacheGet(){try{var r=localStorage.getItem("vm_jobs_v1");if(r){var a=JSON.parse(r);if(Array.isArray(a)&&a.length)return a;}}catch(e){}return null;}function jobsCacheSet(a){try{localStorage.setItem("vm_jobs_v1",JSON.stringify(a));}catch(e){}}function loadJobPicks(){var cached=jobsCacheGet();if(cached)fillJobList(cached);var acct=msal_i.getActiveAccount()||msal_i.getAllAccounts()[0];if(!acct)return;var gp=RTOKEN?Promise.resolve({accessToken:RTOKEN}):msal_i.acquireTokenSilent({scopes:[GRAPH_SCOPE],account:acct});gp.then(function(tok){var seen={},arr=[];function page(u){return fetch(u,{headers:{Authorization:"Bearer "+tok.accessToken}}).then(function(r){return r.json();}).then(function(j){(j.value||[]).forEach(function(it){var fl=it.fields||{};if((fl.Active||"Yes")==="No")return;var jn=(fl.JobNo||"").trim();if(!jn||seen[jn])return;seen[jn]=1;arr.push(jn+" "+(fl.JobName||"").trim());});if(j["@odata.nextLink"])return page(j["@odata.nextLink"]);});}return page(JOBS_URL).then(function(){if(!arr.length)return;arr.sort(function(a,b){var x=a.slice(a.indexOf(" ")+1).toLowerCase(),y=b.slice(b.indexOf(" ")+1).toLowerCase();return x.localeCompare(y)||a.localeCompare(b);}); /* alphabetical by job name */fillJobList(arr);jobsCacheSet(arr);});}).catch(function(){});}
+var EMP_URL="https://graph.microsoft.com/v1.0/sites/"+SITE+"/lists/"+EMP_LIST+"/items?expand=fields(select=EmployeeName,EmployeeNumber,Active)&$top=500";
+var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
+var msal_i=new msal.PublicClientApplication(MSAL_CONFIG);var loginEmail="";
+var crew=[];var sel={};
+function E(id){return document.getElementById(id);}
+function today(){return new Date().toISOString().slice(0,10);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function tok(){var acct=msal_i.getActiveAccount()||msal_i.getAllAccounts()[0];return msal_i.acquireTokenSilent({scopes:[GRAPH_SCOPE],account:acct}).catch(function(){msal_i.acquireTokenRedirect({scopes:[GRAPH_SCOPE]});return new Promise(function(){});});}
+function loadCrew(){
+  tok().then(function(t){return fetch(EMP_URL,{headers:{Authorization:"Bearer "+t.accessToken}});}).then(function(r){return r.json();}).then(function(j){
+    crew=(j.value||[]).map(function(it){return {name:it.fields.EmployeeName||"",num:it.fields.EmployeeNumber||it.fields.Title||"",active:it.fields.Active};}).filter(function(c){return c.name&&c.active!=="No";});
+    crew.sort(function(a,b){return a.name.localeCompare(b.name);});
+    E("loading").style.display="none";E("crewWrap").style.display="block";renderCrew("");
+  }).catch(function(e){E("loading").textContent="Could not load crew ("+e.message+"). You can still type attendees in Notes.";});
+}
+function renderCrew(q){
+  q=(q||"").toLowerCase();
+  var h="";crew.forEach(function(c,i){if(q&&(c.name+" "+c.num).toLowerCase().indexOf(q)<0)return;h+='<div class="crewrow"><input type="checkbox" data-i="'+i+'"'+(sel[i]?" checked":"")+'><span>'+esc(c.name)+'</span><span class="num">#'+esc(c.num)+'</span></div>';});
+  E("crewBox").innerHTML=h;
+  E("crewBox").querySelectorAll("input").forEach(function(cb){cb.onchange=function(){var i=+cb.getAttribute("data-i");if(cb.checked)sel[i]=true;else delete sel[i];chips();};});
+  chips();
+}
+function chips(){var n=Object.keys(sel).length;E("count").textContent=n+" selected";var h="";Object.keys(sel).forEach(function(i){h+='<span class="chip">'+esc(crew[i].name)+'</span>';});E("chips").innerHTML=h;}
+function showApp(a){E("gate").style.display="none";E("app").style.display="block";E("foot").style.display="block";E("who").textContent=a.username||"";loginEmail=a.username||"";if(!E("instructor").value)E("instructor").value=(a.name||"").trim();if(!E("tDate").value)E("tDate").value=today();E("crewSearch").oninput=function(){renderCrew(E("crewSearch").value);};loadCrew();loadJobPicks();}
+function start(){msal_i.handleRedirectPromise().then(function(resp){RTOKEN=(resp&&resp.accessToken)?resp.accessToken:null;var a=msal_i.getAllAccounts()[0];if(a){msal_i.setActiveAccount(a);showApp(a);}}).catch(function(e){E("gateMsg").textContent="Sign-in problem: "+String(e);});}
+E("signin").onclick=function(){msal_i.loginRedirect({scopes:["openid","profile","email",GRAPH_SCOPE]});};
+function buildPlain(a){var L=["BASSETT CONSTRUCTION - TRAINING SIGN-IN","========================================","Topic: "+a.topic,"Date: "+a.tDate,"Instructor: "+a.instructor,"Location: "+a.loc,"","Attendees ("+a.attendees.length+"):"];a.attendees.forEach(function(n,i){L.push("  "+(i+1)+". "+n);});if(a.notes){L.push("");L.push("Notes: "+a.notes);}L.push("");L.push("Submitted: "+a.submittedAt+" by "+a.loginEmail);L.push("========================================");return L.join("\n");}
+function buildText(a){ var R=window.VMRep; if(!R) return buildPlain(a);
+  return R.doc({title:"Training Sign-In Sheet",
+    info:[["Topic",a.topic],["Date",R.nice(a.tDate)],["Instructor",a.instructor],["Location",a.loc],["Attendees",String(a.attendees.length)]],
+    sections:[{h:"Attendees",html:R.table({cols:["#","Name"],rows:a.attendees.map(function(n,i){return [String(i+1),n];})})},
+              {h:"Notes",text:a.notes}],
+    sign:{label:"Instructor signature",name:a.instructor},
+    foot:"Submitted "+a.submittedAt+" by "+a.loginEmail+" \u00b7 portal.bassettconstruction.net"}); }
+function submitSheet(){
+  var msg=E("msg"),btn=E("submitBtn");
+  if(!E("topic").value.trim()){msg.className="msg err";msg.textContent="Enter the training topic";return;}
+  if(!E("tDate").value){msg.className="msg err";msg.textContent="Pick the date";return;}
+  if(!E("instructor").value.trim()){msg.className="msg err";msg.textContent="Enter the instructor";return;}
+  var names=Object.keys(sel).map(function(i){return crew[i].name;});
+  if(names.length===0){msg.className="msg err";msg.textContent="Check off at least one attendee";return;}
+  var a={topic:E("topic").value.trim(),tDate:E("tDate").value,instructor:E("instructor").value.trim(),loc:E("loc").value.trim(),attendees:names,notes:E("notes").value.trim(),loginEmail:loginEmail,submittedAt:new Date().toLocaleString()};
+  var fields={Title:a.tDate+" | "+a.topic,Topic:a.topic,TrainingDate:a.tDate+"T12:00:00Z",TrainingDateText:a.tDate,Instructor:a.instructor,Location:a.loc,Attendees:JSON.stringify(a.attendees),AttendeeCount:a.attendees.length,Notes:a.notes,SubmittedBy:a.loginEmail,SubmittedAt:a.submittedAt,ReportText:buildText(a)};
+  if(navigator.onLine===false){msg.className="msg err";msg.textContent="You’re offline right now — move to better signal and tap Submit again.";return;}btn.disabled=true;msg.className="msg ok";msg.textContent="Submitting sign-in sheet...";
+  tok().then(function(t){return vmPostRetry(GRAPH_ITEMS_URL,t.accessToken,{fields:fields});}).then(function(){if(window.VMDraft)VMDraft.clear("vm_trn_draft_v1");msg.className="msg ok";msg.textContent="Submitted. Training recorded with "+names.length+" attendees.";btn.textContent="Submitted";}).catch(function(e){msg.className="msg err";msg.textContent="Could not submit yet ("+e.message+"). Move to better signal and tap Submit again.";btn.disabled=false;});
+}
+E("submitBtn").onclick=submitSheet;start();
+</script>
+<script>
+/* ===== Job lists show NAME first, A–Z (e.g. "Epic Phase II · A26103") =====
+   Works on any <select> or <datalist> whose options are jobs. Values the page saves are unchanged:
+   a picked datalist entry is turned back into "A26103 Epic Phase II" before the page reads it. */
+(function(){
+  var NO="[A-Z]?\\d{2}[A-Z]?-?\\d{3,}";
+  var FWD=new RegExp("^("+NO+")(?:\\s*·\\s*|\\s+)(.+)$"), REV=new RegExp("^(.+?)\\s+·\\s+("+NO+")$");
+  function fl(t){ var m=FWD.exec(String(t||"").trim()); return m?{no:m[1],name:m[2].trim()}:null; }
+  function cmp(a,b){ return a.k.localeCompare(b.k,undefined,{sensitivity:"base",numeric:true}); }
+  function doSelect(sel){
+    var opts=Array.prototype.slice.call(sel.options), real=opts.filter(function(o){return o.value!=="";});
+    var jobs=real.filter(function(o){ return o.getAttribute("data-vmflip")||fl(o.textContent); });
+    if(jobs.length<2||jobs.length<real.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmflip");})) return;
+    var v=sel.value;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmflip")) return; if(!o.hasAttribute("value")) o.setAttribute("value",o.textContent); var f=fl(o.textContent); o.textContent=f.name+" · "+f.no; o.setAttribute("data-vmflip","1"); });
+    var items=jobs.map(function(o){return {o:o,k:o.textContent.toLowerCase()};}).sort(cmp);
+    items.forEach(function(it){ sel.appendChild(it.o); });
+    opts.filter(function(o){return jobs.indexOf(o)<0&&o.value!=="";}).forEach(function(o){ sel.appendChild(o); });
+    sel.value=v;
+  }
+  function doList(dl){
+    var opts=Array.prototype.slice.call(dl.options), jobs=opts.filter(function(o){ return o.getAttribute("data-vmorig")||fl(o.value); });
+    if(jobs.length<2||jobs.length<opts.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmorig");})) return;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmorig")) return; var f=fl(o.value); o.setAttribute("data-vmorig",o.value); o.value=f.name+" · "+f.no; });
+    jobs.map(function(o){return {o:o,k:o.value.toLowerCase()};}).sort(cmp).forEach(function(it){ dl.appendChild(it.o); });
+  }
+  var busy=false;
+  function scan(){ if(busy) return; busy=true; try{ document.querySelectorAll("select").forEach(doSelect); document.querySelectorAll("datalist").forEach(doList); }catch(e){} busy=false; }
+  function back(e){ var t=e.target; if(!t||t.tagName!=="INPUT"||!t.getAttribute("list")) return; var m=REV.exec(String(t.value||"").trim()); if(m) t.value=m[2]+" "+m[1]; }
+  document.addEventListener("input",back,true); document.addEventListener("change",back,true); document.addEventListener("focusout",back,true);
+  var tmr=null; new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(scan,30); }).observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState!=="loading") scan(); else document.addEventListener("DOMContentLoaded",scan);
+  window.vmJobScan=scan;
+})();
+</script>
+<script>
+/* running draft — saved on this device until Submit */
+(function(){ var started=false; function go(){ if(started||!window.VMDraft) return; started=true; VMDraft.form({key:"vm_trn_draft_v1",label:function(){return E("topic").value;},
+    extra:{get:function(){ return Object.keys(sel).map(function(i){return crew[i]&&crew[i].name;}).filter(Boolean); },
+           set:function(names){ var n=0,t=setInterval(function(){ n++; if(crew.length){ clearInterval(t); sel={}; crew.forEach(function(c,i){ if(names.indexOf(c.name)>-1) sel[i]=true; }); renderCrew(""); } else if(n>40) clearInterval(t); },500); }}}); }
+  var _o=window.showApp; window.showApp=function(){ var r=_o.apply(this,arguments); setTimeout(go,300); return r; };
+  window.addEventListener("load",function(){ setTimeout(function(){ var app=document.getElementById("app"); if(app&&app.style.display!=="none") go(); },2500); });
+})();
+</script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

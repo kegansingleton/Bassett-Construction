@@ -103,8 +103,9 @@ var M = GC.modules = {
   blurb: "Kiosk on the super's tablet: everyone signs in and out, with orientation check.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "VisitDate", l: "Date", t: "D", idx: 1 }, { n: "PersonName", l: "Name", t: "T", req: 1 }, { n: "Company", t: "T", req: 1 },
-   { n: "Phone", t: "T" }, { n: "TimeIn", l: "In", t: "T" }, { n: "TimeOut", l: "Out", t: "T" }, { n: "Orientation", l: "Site orientation done", t: "C", o: ["Yes", "No"] }],
-  cols: ["VisitDate", "PersonName", "Company", "TimeIn", "TimeOut"], sort: "-VisitDate" },
+   { n: "Phone", t: "T" }, { n: "SignInAs", l: "Signing in as", t: "C", o: ["Sub foreman", "Visitor", "Inspector", "Delivery"] }, { n: "Headcount", l: "Crew on site today", t: "N" }, { n: "WorkToday", l: "Work today", t: "T" },
+   { n: "TimeIn", l: "In", t: "T" }, { n: "TimeOut", l: "Out", t: "T" }, { n: "Orientation", l: "Site orientation done", t: "C", o: ["Yes", "No"] }, { n: "Source", t: "T" }],
+  cols: ["VisitDate", "PersonName", "Company", "SignInAs", "Headcount", "TimeIn", "TimeOut"], sort: "-VisitDate" },
  subs: { title: "Subcontractors", list: "Subcontractors", group: "Office", who: ["owner", "admin", "pm", "super"],
   blurb: "Directory with insurance tracking. Expired or expiring in 30 days shows red.",
   fields: [
@@ -133,8 +134,8 @@ var M = GC.modules = {
    { n: "OfficeStaff", l: "Office staff", t: "C", o: ["No", "Yes"], def: "No" },
    { n: "OSHACard", l: "OSHA card", t: "C", o: ["None", "OSHA 10", "OSHA 30"] }, { n: "FirstAidExpires", l: "First aid / CPR expires", t: "D" }, { n: "DLExpires", l: "Driver's license expires", t: "D" }],
   cols: ["EmployeeName", "Trade", "_role", "Phone", "OSHACard", "Active"], sort: "EmployeeName", filters: ["Trade", "Active"] },
- jobs: { title: "Jobs & Website", list: "Jobs", group: "Office", who: ["owner", "admin", "pm"], key: "jobs",
-  blurb: "Job setup. Tick 'Show on website' and the public Projects page updates itself.",
+ jobs: { title: "Jobs & Website", list: "Jobs", group: "Office", who: ["owner", "admin", "pm"], key: "jobs", custom: "jobs",
+  blurb: "Every job on one sheet. Tick the box to list it on the website; type right in the cells and it saves.",
   fields: [
    { n: "JobNo", l: "Job #", t: "T", req: 1 }, { n: "JobName", l: "Job name", t: "T", req: 1 }, { n: "Active", t: "C", o: ["Yes", "No"], def: "Yes" },
    { n: "OwnerClient", l: "Owner / client", t: "T" }, { n: "Address", l: "Location", t: "T" }, { n: "PMName", l: "PM", t: "emp" }, { n: "SuperName", l: "Superintendent", t: "emp" },
@@ -144,6 +145,11 @@ var M = GC.modules = {
    { n: "WebStatus", l: "Website status", t: "C", o: ["In progress", "Completed"] }, { n: "WebBlurb", l: "Website description (1–2 sentences)", t: "M" }, { n: "WebPhoto", l: "Website photo", t: "P" }],
   cols: ["JobNo", "JobName", "OwnerClient", "PMName", "FinishDate", "WebPublish"], sort: "JobNo", filters: ["Active", "WebPublish"] }
 };
+M.budget = { title: "Job Budgets", list: "Job Budget", group: "Office", who: ["owner", "admin", "pm"], custom: "budget", needs: ["timecards"],
+  blurb: "Original estimate by phase and cost type, loaded from Viewpoint. Feeds the revenue forecast.",
+  fields: [{ n: "JobNo", t: "T", idx: 1 }, { n: "JobName", t: "T" }, { n: "PhaseCode", t: "T" }, { n: "PhaseDesc", t: "T" }, { n: "CostTypeNo", t: "T" }, { n: "CostType", t: "T" }, { n: "Hours", t: "N" }, { n: "Units", t: "N" }, { n: "UM", t: "T" }, { n: "Cost", t: "N" }, { n: "LoadedAt", t: "T" }] };
+M.forecast = { title: "Revenue Forecast", group: "Office", who: ["owner"], custom: "forecast", needs: ["budget", "timecards"],
+  blurb: "Fiscal year April–March. Contract value spread over each job's dates; cost from the loaded budgets." };
 M.timecards = { title: "Timecards", list: "Timecard Entries", who: [], fields: [] }; /* read-only: hours for dashboard and self-perform lines */
 Object.keys(M).forEach(function (k) { M[k].key = k; });
 function hours(job) { if (S.demo) return SEED.timecards[job] || 0; return sum((S.data.timecards || []).filter(function (t) { return t.JobNo === job; }), function (t) { return t.Hours; }); }
@@ -166,7 +172,7 @@ function listTitle(k) { var m = M[k]; return (APP.lists && APP.lists[k]) || m.li
 var store = {
   load: async function (k) {
     if (S.data[k]) return S.data[k];
-    if (S.demo) { S.data[k] = (SEED[k] || []).slice(); return S.data[k]; }
+    if (S.demo) { S.data[k] = Array.isArray(SEED[k]) ? SEED[k].slice() : []; return S.data[k]; }
     var out = [], url = "sites/" + APP.site + "/lists/" + encodeURIComponent(listTitle(k)) + "/items?expand=fields&$top=2000";
     while (url) { var j = await gx("GET", url); (j.value || []).forEach(function (it) { var f = it.fields || {}; f.id = it.id; out.push(f); }); url = j["@odata.nextLink"] || ""; }
     (M[k].fields || []).forEach(function (f) { if (f.t === "R" || f.t === "P") out.forEach(function (r) { r[f.n] = rows(r[f.n]); }); });
@@ -280,8 +286,8 @@ function seed() {
     }
   });
   SEED.gcdaily = dr;
-  SEED.gate = [["24-101", "Jim Hadley", "Pueblo Excavating Inc.", "6:42 AM", "", "Yes"], ["24-101", "Ray Ortiz", "Southern Colorado Mechanical", "6:55 AM", "", "Yes"], ["24-101", "Inspector", "Crowley County", "9:10 AM", "10:05 AM", "Yes"]]
-   .map(function (a, i) { return { id: "v" + i, JobNo: a[0], VisitDate: T0, PersonName: a[1], Company: a[2], TimeIn: a[3], TimeOut: a[4], Orientation: a[5] }; });
+  SEED.gate = [["24-101", "Jim Hadley", "Pueblo Excavating Inc.", "6:42 AM", "", "Yes", "Sub foreman", 6, "Main line bedding and backfill"], ["24-101", "Ray Ortiz", "Southern Colorado Mechanical", "6:55 AM", "", "Yes", "Sub foreman", 3, "Brine piping, pump room B"], ["24-101", "Dale Reyes", "Crowley County", "9:10 AM", "10:05 AM", "Yes", "Inspector", null, "Underground plumbing"]]
+   .map(function (a, i) { return { id: "v" + i, JobNo: a[0], VisitDate: T0, PersonName: a[1], Company: a[2], TimeIn: a[3], TimeOut: a[4], Orientation: a[5], SignInAs: a[6], Headcount: a[7], WorkToday: a[8] }; });
   SEED.timecards = { "24-101": 2140, "24-114": 1180, "25-007": 260 };
 }
 seed();
@@ -343,7 +349,7 @@ function render() {
   if (E("gc-role")) E("gc-role").onchange = function () { S.role = this.value; S.me = DEMO_ME[S.role]; S.view = "list"; render(); };
   if (E("gc-reset")) E("gc-reset").onclick = function () { S.data = {}; seed(); boot(); };
   main.innerHTML = '<div class="mh"><div><h1>' + esc(m.title) + '</h1><p class="mut">' + esc(m.blurb || "") + '</p></div><div id="gc-act"></div></div><div id="gc-body"><p class="mut">Loading…</p></div>';
-  var need = ["jobs", "subs", "employees"].concat(m.list ? [S.mod] : [], S.mod === "gcdaily" ? ["gate"] : []);
+  var need = ["jobs", "subs", "employees"].concat(m.list ? [S.mod] : [], S.mod === "gcdaily" ? ["gate"] : [], m.needs || []);
   Promise.all(need.map(store.load)).then(function () {
     var sel = E("gc-job"); if (sel) sel.innerHTML = '<option value="">All jobs</option>' + (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; }).sort(by("JobNo")).map(function (j) { return '<option value="' + esc(j.JobNo) + '"' + (j.JobNo === S.job ? " selected" : "") + ">" + esc(j.JobNo + " " + j.JobName) + "</option>"; }).join("");
     if (S.view === "form") return form(m, S.rec);
@@ -477,12 +483,14 @@ function autoFill(m, r, jobChanged) {
     r.Superintendent = (S.role === "super" ? S.me.name : job.SuperName) || S.me.name; r.WeatherImpact = r.WeatherImpact || "None";
     var prev = (S.data.gcdaily || []).filter(function (x) { return x.JobNo === r.JobNo && x.ReportDate < r.ReportDate; }).sort(by("ReportDate")).pop();
     var gate = (S.data.gate || []).filter(function (v) { return v.JobNo === r.JobNo && String(v.VisitDate).slice(0, 10) === r.ReportDate; });
-    var bySub = {}; gate.forEach(function (v) { if ((S.data.subs || []).some(function (s) { return s.Company === v.Company; })) bySub[v.Company] = (bySub[v.Company] || 0) + 1; });
-    var subsRows = Object.keys(bySub).map(function (c) { var s = S.data.subs.find(function (x) { return x.Company === c; }); var p = prev && rows(prev.SubsOnSite).find(function (x) { return x.Company === c; }); return { Company: c, Trade: s.Trade, Headcount: bySub[c], Hours: bySub[c] * 8, Work: p ? p.Work : "" }; });
-    if (subsRows.length) { r.SubsOnSite = subsRows; note.push(subsRows.length + " sub(s) from today's gate sign-in."); }
+    /* a sub's foreman signs in once for the whole crew and enters the headcount (and what they're working on) */
+    var isSub = function (v) { return v.SignInAs ? v.SignInAs === "Sub foreman" : (S.data.subs || []).some(function (s) { return s.Company === v.Company; }); };
+    var bySub = {}; gate.filter(isSub).forEach(function (v) { var b = bySub[v.Company] || (bySub[v.Company] = { n: 0, work: [] }); b.n += Number(v.Headcount) > 0 ? Number(v.Headcount) : 1; if (v.WorkToday) b.work.push(v.WorkToday); });
+    var subsRows = Object.keys(bySub).map(function (c) { var s = (S.data.subs || []).find(function (x) { return x.Company === c; }) || {}; var p = prev && rows(prev.SubsOnSite).find(function (x) { return x.Company === c; }); return { Company: c, Trade: s.Trade || (p && p.Trade) || "", Headcount: bySub[c].n, Hours: bySub[c].n * 8, Work: bySub[c].work.join("; ") || (p ? p.Work : "") }; });
+    if (subsRows.length) { r.SubsOnSite = subsRows; note.push(subsRows.length + " sub(s) and crew counts from today's gate sign-in."); }
     else if (prev) { r.SubsOnSite = rows(prev.SubsOnSite); note.push("Subs copied from " + fd(prev.ReportDate) + "."); }
     if (prev) { r.SelfPerform = rows(prev.SelfPerform); r.Equipment = rows(prev.Equipment); note.push("Crew and equipment carried from " + fd(prev.ReportDate) + "; timecards replace crew hours when submitted."); }
-    var vis = gate.filter(function (v) { return !bySub[v.Company]; }); if (vis.length) r.Visitors = vis.map(function (v) { return { Name: v.PersonName, Company: v.Company, Purpose: "", Result: "" }; });
+    var vis = gate.filter(function (v) { return !isSub(v); }); if (vis.length) { r.Visitors = vis.map(function (v) { return { Name: v.PersonName, Company: v.Company, Purpose: v.SignInAs && v.SignInAs !== "Visitor" ? v.SignInAs + (v.WorkToday ? ": " + v.WorkToday : "") : (v.WorkToday || ""), Result: "" }; }); note.push(vis.length + " visitor(s) from the gate log."); }
     if (!S.demo && job.Address) weather(job.Address, r.ReportDate).then(function (w) { if (!w) return; var F = E("gc-form"); if (!F) return; ["Weather", "TempHigh", "TempLow"].forEach(function (k) { if (F.elements[k] && !F.elements[k].value) F.elements[k].value = w[k]; }); });
     else if (S.demo) { r.Weather = r.Weather || "Clear"; r.TempHigh = r.TempHigh || 47; r.TempLow = r.TempLow || 24; note.push("Weather pulled for " + (job.Address || "the job") + "."); }
   }
@@ -665,6 +673,173 @@ VIEWS.gcdailyDetail = function (m, r) {
   if (E("gc-pco")) E("gc-pco").onclick = function () { go("changes"); };
 };
 
+/* ---------- Job Budgets (Viewpoint "PM Project Original Estimate by Phase") and FY Revenue Forecast ---------- */
+var CT_GROUP = { "1": "Labor", "3": "Material", "4": "Subcontract", "5": "Equipment & rental" };
+function ctGroup(no) { return CT_GROUP[String(no).trim()] || "Other"; }
+var CT_COLOR = { "Labor": "#d7191f", "Material": "#4f7d3a", "Subcontract": "#2f5d9a", "Equipment & rental": "#d98e04", "Other": "#7b8494" };
+var CT_ORDER = ["Subcontract", "Material", "Labor", "Equipment & rental", "Other"];
+function parseCsv(text) {
+  var out = [], row = [], f = "", q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; } else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); out.push(row); row = []; f = ""; } else f += c;
+  }
+  if (f || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+/* every row carries the report title in column 1; the job is "   2503.  SDCEA - Westcliffe Expansion" in column 8 */
+function parseEstimate(text) {
+  var J = {};
+  parseCsv(text.replace(/^﻿/, "")).forEach(function (r) {
+    if (String(r[0] || "").indexOf("PM Project Original Estimate") !== 0 || !r[9]) return;
+    var mj = /^\s*(\S+)\s+(.*?)\s*$/.exec(r[7] || ""); if (!mj) return;
+    var no = mj[1], j = J[no] || (J[no] = { JobNo: no, JobName: mj[2], rows: [] });
+    var n = function (v) { return +String(v || "").replace(/[,$\s]/g, "") || 0; };
+    j.rows.push({ JobNo: no, JobName: mj[2], PhaseCode: String(r[9]).replace(/\s+$/, ""), PhaseDesc: (r[10] || "").trim(), CostTypeNo: String(r[11] || "").trim(), CostType: (r[12] || "").trim(), Hours: n(r[13]), Units: n(r[14]), UM: (r[15] || "").trim(), Cost: n(r[16]) });
+  });
+  return J;
+}
+async function batchGraph(reqs, onStep) {
+  for (var i = 0; i < reqs.length; i += 20) {
+    var part = reqs.slice(i, i + 20).map(function (q, n) { return Object.assign({ id: String(n + 1), headers: { "Content-Type": "application/json" } }, q); });
+    var j = await gx("POST", "$batch", { requests: part });
+    var bad = (j.responses || []).filter(function (x) { return x.status >= 300; });
+    if (bad.length) throw new Error(bad.length + " row(s) failed: " + ((bad[0].body && bad[0].body.error && bad[0].body.error.message) || bad[0].status));
+    if (onStep) onStep(Math.min(i + 20, reqs.length), reqs.length);
+  }
+}
+async function importBudget(J, msg) {
+  var list = await store.load("budget"), jobs = await store.load("jobs"), base = "/sites/" + APP.site + "/lists/" + encodeURIComponent(listTitle("budget")) + "/items";
+  for (var no in J) {
+    var job = J[no], old = list.filter(function (b) { return b.JobNo === no; }), stamp = new Date().toISOString();
+    if (!jobs.some(function (x) { return x.JobNo === no; })) { await store.save("jobs", { JobNo: no, JobName: job.JobName, Active: "Yes" }); msg("Added job " + no + " to the job list."); }
+    if (S.demo) { S.data.budget = list.filter(function (b) { return b.JobNo !== no; }).concat(job.rows.map(function (r) { return Object.assign({ id: uid(), LoadedAt: stamp }, r); })); list = S.data.budget; continue; }
+    if (old.length) await batchGraph(old.map(function (b) { return { method: "DELETE", url: base + "/" + b.id }; }), function (a, n) { msg("Job " + no + ": clearing old budget " + a + "/" + n); });
+    await batchGraph(job.rows.map(function (r) { return { method: "POST", url: base, body: { fields: Object.assign({ Title: r.PhaseCode, LoadedAt: stamp }, r) } }; }), function (a, n) { msg("Job " + no + ": loading " + a + "/" + n + " lines"); });
+    S.data.budget = null; list = await store.load("budget");
+    /* cost type 1 (Labor) phases become the phase codes crews can pick on timecards for this job */
+    var labor = job.rows.filter(function (r) { return r.CostTypeNo === "1"; }), tl = "/sites/" + APP.site + "/lists/" + APP.list("jobtasks") + "/items";
+    if (labor.length) {
+      var have = {}, url = tl.slice(1) + "?expand=fields($select=PhaseCode,JobNo)&$filter=fields/JobNo eq '" + no.replace(/'/g, "''") + "'&$top=999";
+      while (url) { var jt = await gx("GET", url); (jt.value || []).forEach(function (it) { have[String(it.fields.PhaseCode || "").trim()] = 1; }); url = jt["@odata.nextLink"] || ""; }
+      var add = labor.filter(function (r, i) { var k = r.PhaseCode.trim(); if (have[k]) return false; have[k] = 1; return true; });
+      if (add.length) await batchGraph(add.map(function (r) { var d = r.PhaseDesc.replace(/\s*-\s*Labor$/i, ""); return { method: "POST", url: tl, body: { fields: { Title: no, JobNo: no, JobName: job.JobName, PhaseCode: r.PhaseCode, PhaseDesc: d, LineNum: "", LineDesc: d, BudgetHours: r.Hours || null, Active: "Yes" } } }; }), function (a, n) { msg("Job " + no + ": adding timecard phases " + a + "/" + n); });
+      msg("Job " + no + ": " + add.length + " new labor phase(s) added for timecards (" + (labor.length - add.length) + " already there).");
+    }
+  }
+}
+function budgetOf(no) {
+  var rs = (S.data.budget || []).filter(function (b) { return b.JobNo === no; }), g = {};
+  rs.forEach(function (b) { var k = ctGroup(b.CostTypeNo); g[k] = (g[k] || 0) + (+b.Cost || 0); });
+  return { rows: rs, byType: g, total: sum(rs, function (b) { return b.Cost; }), hours: sum(rs, function (b) { return b.Hours; }) };
+}
+VIEWS.budget = function (m) {
+  E("gc-act").innerHTML = '<label class="btn" style="cursor:pointer">Load estimate CSV<input type="file" id="gc-bud" accept=".csv,text/csv" hidden></label>';
+  var jobs = (S.data.jobs || []).slice().sort(by("JobNo")), has = jobs.filter(function (j) { return budgetOf(j.JobNo).rows.length; });
+  var pick = S.job && budgetOf(S.job).rows.length ? S.job : (has[0] || {}).JobNo;
+  var body = '<div class="card"><p class="mut" style="margin:0">In Viewpoint run <b>PM Project Original Estimate by Phase</b> for one job or many, export to CSV and load it here. Loading a job again replaces its budget. New jobs are added to the job list, and the Labor (cost type 1) phases become the phase codes on that job\'s timecards.</p><p id="gc-bmsg" class="mut"></p></div>';
+  if (!has.length) { E("gc-body").innerHTML = body + '<p class="mut empty">No budgets loaded yet.</p>'; }
+  else {
+    var b = budgetOf(pick), j = jobs.find(function (x) { return x.JobNo === pick; }) || {}, cv = +j.ContractValue || 0;
+    body += '<div class="flt"><select id="gc-bj">' + has.map(function (x) { return "<option" + (x.JobNo === pick ? " selected" : "") + ' value="' + esc(x.JobNo) + '">' + esc(x.JobNo + " " + x.JobName) + "</option>"; }).join("") + '</select><span class="mut">Loaded ' + esc(fd((b.rows[0] || {}).LoadedAt)) + "</span></div>";
+    body += '<div class="tiles"><div class="tile"><div class="n">' + money(b.total) + '</div><div class="l">Budgeted cost</div></div><div class="tile"><div class="n">' + (cv ? money(cv) : "—") + '</div><div class="l">Contract value' + (cv ? "" : ' (set it on Jobs &amp; Website)') + '</div></div><div class="tile"><div class="n">' + (cv ? money(cv - b.total) + " · " + Math.round((cv - b.total) / cv * 100) + "%" : "—") + '</div><div class="l">Projected margin</div></div><div class="tile"><div class="n">' + num(hours(pick)) + '</div><div class="l">Labor hours to date (timecards)</div></div></div>';
+    body += '<div class="card"><h2 class="h2" style="margin-top:0">By cost type</h2>' + CT_ORDER.filter(function (k) { return b.byType[k]; }).map(function (k) { var p = b.byType[k] / b.total * 100; return '<div class="ctrow"><span>' + k + '</span><span class="ctbar"><i style="width:' + p.toFixed(1) + "%;background:" + CT_COLOR[k] + '"></i></span><b>' + money(b.byType[k]) + '</b><span class="mut">' + p.toFixed(0) + "%</span></div>"; }).join("") + "</div>";
+    body += '<div class="scroll"><table class="t"><thead><tr><th>Phase</th><th>Description</th><th>Cost type</th><th style="text-align:right">Budget</th></tr></thead><tbody>' + b.rows.slice().sort(by("PhaseCode")).map(function (r) { return "<tr><td>" + esc(r.PhaseCode) + "</td><td>" + esc(r.PhaseDesc) + "</td><td>" + esc(r.CostType) + '</td><td style="text-align:right">' + money(r.Cost) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    E("gc-body").innerHTML = body;
+    E("gc-bj").onchange = function () { S.job = this.value; render(); };
+  }
+  E("gc-bud").onchange = async function () {
+    var f = this.files[0], msg = function (t) { var x = E("gc-bmsg"); if (x) x.textContent = t; }; if (!f) return;
+    try { var J = parseEstimate(await f.text()), ks = Object.keys(J); if (!ks.length) throw new Error("That file isn't the PM Project Original Estimate by Phase report.");
+      msg("Found " + ks.map(function (k) { return k + " (" + J[k].rows.length + " lines, " + money(sum(J[k].rows, function (r) { return r.Cost; })) + ")"; }).join(", ") + ". Loading…");
+      await importBudget(J, msg); S.job = ks[0]; render();
+    } catch (e) { msg("Not loaded: " + e.message); }
+  };
+};
+/* FY runs April 1 – March 31; FY2027 = Apr 2026 – Mar 2027 */
+function fyOf(d) { return d.getMonth() >= 3 ? d.getFullYear() + 1 : d.getFullYear(); }
+function sCurve(t) { t = Math.max(0, Math.min(1, t)); return S.filter.curve === "line" ? t : (1 - Math.cos(Math.PI * t)) / 2; }
+function spread(j, a, b) { var s = pd(j.StartDate), f = pd(j.FinishDate); if (!s || !f || f <= s) return 0; var L = f - s; return sCurve((b - s) / L) - sCurve((a - s) / L); }
+VIEWS.forecast = function (m) {
+  var fy = +(S.filter.fy || fyOf(new Date())), mg = S.filter.margin == null ? 10 : +S.filter.margin;
+  var months = []; for (var i = 0; i < 12; i++) months.push(new Date(fy - 1, 3 + i, 1));
+  var jobs = (S.data.jobs || []).filter(function (j) { return +j.ContractValue > 0; }).sort(by("JobNo"));
+  var missing = (S.data.jobs || []).filter(function (j) { return j.Active !== "No" && !(+j.ContractValue > 0 && j.StartDate && j.FinishDate); });
+  var M2 = months.map(function () { return { rev: 0, cost: 0, t: {} }; }), rowsOut = [];
+  jobs.forEach(function (j) {
+    var b = budgetOf(j.JobNo), cv = +j.ContractValue, est = !b.total, cost = est ? cv * (1 - mg / 100) : b.total, types = est ? { Other: cost } : b.byType;
+    if (!j.StartDate || !j.FinishDate) return;
+    var fyRev = 0, fyCost = 0;
+    months.forEach(function (d, i) { var f = spread(j, d, new Date(d.getFullYear(), d.getMonth() + 1, 1)); if (!f) return; M2[i].rev += cv * f; M2[i].cost += cost * f; fyRev += cv * f; fyCost += cost * f; Object.keys(types).forEach(function (k) { M2[i].t[k] = (M2[i].t[k] || 0) + types[k] * f; }); });
+    var after = cv * (1 - sCurve((new Date(fy, 3, 1) - pd(j.StartDate)) / (pd(j.FinishDate) - pd(j.StartDate))));
+    rowsOut.push({ j: j, cv: cv, cost: cost, est: est, fyRev: fyRev, fyCost: fyCost, after: after });
+  });
+  var tot = { rev: sum(M2, function (x) { return x.rev; }), cost: sum(M2, function (x) { return x.cost; }) }, now = new Date(), nowI = months.findIndex(function (d) { return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
+  E("gc-act").innerHTML = "";
+  var fys = []; for (var y = fyOf(now) - 1; y <= fyOf(now) + 2; y++) fys.push(y);
+  var h = '<div class="flt"><select id="gc-fy">' + fys.map(function (y) { return "<option" + (y === fy ? " selected" : "") + ' value="' + y + '">FY' + y + " (Apr " + (y - 1) + " – Mar " + y + ")</option>"; }).join("") + '</select><select id="gc-curve"><option value="s">S-curve spend</option><option value="line"' + (S.filter.curve === "line" ? " selected" : "") + '>Straight-line spend</option></select><label class="mut">Margin for jobs with no budget <input id="gc-mg" type="number" value="' + mg + '" style="width:70px">%</label></div>';
+  h += '<div class="tiles"><div class="tile"><div class="n">' + money(tot.rev) + '</div><div class="l">FY' + fy + ' revenue (projected)</div></div><div class="tile"><div class="n">' + money(tot.cost) + '</div><div class="l">FY cost</div></div><div class="tile"><div class="n">' + money(tot.rev - tot.cost) + (tot.rev ? " · " + Math.round((tot.rev - tot.cost) / tot.rev * 100) + "%" : "") + '</div><div class="l">Gross margin</div></div><div class="tile"><div class="n">' + money(sum(rowsOut, function (r) { return r.after; })) + '</div><div class="l">Backlog carried past FY' + fy + "</div></div></div>";
+  /* chart: stacked monthly cost by type, revenue line */
+  var W = 960, H = 300, pl = 64, pb = 28, pt = 12, max = Math.max.apply(null, M2.map(function (x) { return Math.max(x.rev, x.cost); }).concat([1])) * 1.1, bw = (W - pl - 10) / 12;
+  var yv = function (v) { return pt + (H - pt - pb) * (1 - v / max); }, svg = '<svg viewBox="0 0 ' + W + " " + H + '" class="fchart" role="img" aria-label="Monthly projected cost by type and revenue">';
+  for (var k = 0; k <= 4; k++) { var v = max / 4 * k; svg += '<line x1="' + pl + '" x2="' + (W - 10) + '" y1="' + yv(v) + '" y2="' + yv(v) + '" stroke="#e5e7eb"/><text x="' + (pl - 6) + '" y="' + (yv(v) + 4) + '" text-anchor="end" font-size="11" fill="#6b7280">' + (v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : "$" + Math.round(v / 1e3) + "k") + "</text>"; }
+  M2.forEach(function (x, i) {
+    var x0 = pl + i * bw + bw * 0.18, y0 = yv(0);
+    CT_ORDER.forEach(function (t) { var v = x.t[t] || 0; if (!v) return; var hh = y0 - yv(v); svg += '<rect x="' + x0.toFixed(1) + '" y="' + (y0 - hh).toFixed(1) + '" width="' + (bw * 0.64).toFixed(1) + '" height="' + hh.toFixed(1) + '" fill="' + CT_COLOR[t] + '"' + (i < nowI ? ' opacity=".45"' : "") + "><title>" + t + " " + money(v) + "</title></rect>"; y0 -= hh; });
+    svg += '<text x="' + (pl + i * bw + bw / 2) + '" y="' + (H - 9) + '" text-anchor="middle" font-size="11" fill="#6b7280">' + months[i].toLocaleString("en-US", { month: "short" }) + "</text>";
+  });
+  svg += '<polyline fill="none" stroke="#111827" stroke-width="2.5" points="' + M2.map(function (x, i) { return (pl + i * bw + bw / 2).toFixed(1) + "," + yv(x.rev).toFixed(1); }).join(" ") + '"/>' + M2.map(function (x, i) { return '<circle cx="' + (pl + i * bw + bw / 2).toFixed(1) + '" cy="' + yv(x.rev).toFixed(1) + '" r="3.5" fill="#111827"><title>Revenue ' + money(x.rev) + "</title></circle>"; }).join("");
+  if (nowI >= 0) svg += '<line x1="' + (pl + nowI * bw) + '" x2="' + (pl + nowI * bw) + '" y1="' + pt + '" y2="' + (H - pb) + '" stroke="#9ca3af" stroke-dasharray="4 4"/><text x="' + (pl + nowI * bw + 4) + '" y="' + (pt + 10) + '" font-size="11" fill="#6b7280">today</text>';
+  svg += "</svg>";
+  h += '<div class="card"><div class="legend">' + CT_ORDER.map(function (t) { return '<span><i style="background:' + CT_COLOR[t] + '"></i>' + t + "</span>"; }).join("") + '<span><i style="background:#111827;height:3px"></i>Revenue</span></div>' + svg + '<p class="mut sm">Revenue is earned as cost is spent (cost-to-cost). Spend follows each job\'s start and finish dates. Months before today are faded because they are the plan, not actuals.</p></div>';
+  h += '<div class="scroll"><table class="t"><thead><tr><th>Month</th><th style="text-align:right">Revenue</th><th style="text-align:right">Cost</th>' + CT_ORDER.map(function (t) { return '<th style="text-align:right">' + t + "</th>"; }).join("") + '<th style="text-align:right">Margin</th></tr></thead><tbody>' +
+    M2.map(function (x, i) { return "<tr><td>" + months[i].toLocaleString("en-US", { month: "short", year: "numeric" }) + '</td><td style="text-align:right">' + money(x.rev) + '</td><td style="text-align:right">' + money(x.cost) + "</td>" + CT_ORDER.map(function (t) { return '<td style="text-align:right">' + (x.t[t] ? money(x.t[t]) : "") + "</td>"; }).join("") + '<td style="text-align:right">' + money(x.rev - x.cost) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  h += '<h2 class="h2">Jobs</h2><div class="scroll"><table class="t"><thead><tr><th>Job</th><th>Start – finish</th><th style="text-align:right">Contract</th><th style="text-align:right">Cost (budget)</th><th style="text-align:right">Margin</th><th style="text-align:right">FY' + fy + ' revenue</th><th style="text-align:right">After FY' + fy + '</th><th style="text-align:right">Labor hrs to date</th></tr></thead><tbody>' +
+    rowsOut.map(function (r) { return "<tr><td><b>" + esc(r.j.JobNo) + "</b> " + esc(r.j.JobName) + "</td><td>" + fd(r.j.StartDate) + " – " + fd(r.j.FinishDate) + '</td><td style="text-align:right">' + money(r.cv) + '</td><td style="text-align:right">' + money(r.cost) + (r.est ? ' <span class="mut sm" title="No budget loaded: uses the margin above">est.</span>' : "") + '</td><td style="text-align:right">' + Math.round((r.cv - r.cost) / r.cv * 100) + '%</td><td style="text-align:right">' + money(r.fyRev) + '</td><td style="text-align:right">' + money(r.after) + '</td><td style="text-align:right">' + num(hours(r.j.JobNo)) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  if (missing.length) h += '<p class="mut sm">Not in the forecast until they have a contract value, start and finish on Jobs &amp; Website: ' + missing.map(function (j) { return esc(j.JobNo); }).join(", ") + ".</p>";
+  E("gc-body").innerHTML = h;
+  E("gc-fy").onchange = function () { S.filter.fy = this.value; VIEWS.forecast(m); };
+  E("gc-curve").onchange = function () { S.filter.curve = this.value; VIEWS.forecast(m); };
+  E("gc-mg").onchange = function () { S.filter.margin = this.value; VIEWS.forecast(m); };
+};
+
+/* ---------- Jobs & Website: one editable sheet, saves as you go ---------- */
+function patchField(k, rec, n, v) {
+  var f = (M[k].fields || []).find(function (x) { return x.n === n; }) || {}, val = (f.t === "N" || f.t === "$") ? (v === "" || v == null ? null : +v) : v;
+  rec[n] = val; if (S.demo) return Promise.resolve(rec);
+  var o = {}; o[n] = val; return gx("PATCH", "sites/" + APP.site + "/lists/" + encodeURIComponent(listTitle(k)) + "/items/" + rec.id + "/fields", o).then(function () { return rec; });
+}
+VIEWS.jobs = function (m) {
+  var all = (S.data.jobs || []).slice().sort(by("JobNo")), showAll = S.filter.jobsAll === "1";
+  var rs = all.filter(function (j) { return (showAll || j.Active !== "No") && (!S.q || JSON.stringify(j).toLowerCase().indexOf(S.q.toLowerCase()) >= 0); });
+  var emp = opts({ t: "emp" });
+  var sel = function (n, v) { var o = emp.slice(); if (v && !o.some(function (x) { return x[0] === v; })) o.push([v, v]); return '<select data-n="' + n + '"><option value=""></option>' + o.map(function (x) { return '<option' + (x[0] === v ? " selected" : "") + ">" + esc(x[0]) + "</option>"; }).join("") + "</select>"; };
+  var inp = function (n, v, t, w) { return '<input data-n="' + n + '"' + (t ? ' type="' + t + '"' : "") + (t === "number" ? ' step="1" inputmode="decimal"' : "") + ' value="' + esc(t === "date" ? String(v || "").slice(0, 10) : v == null ? "" : v) + '" style="width:' + w + '">'; };
+  E("gc-act").innerHTML = '<button class="btn" id="gc-add">+ New job</button>'; wireAdd(m);
+  var live = all.filter(function (j) { return j.WebPublish === "Yes"; }).length;
+  E("gc-body").innerHTML = '<div class="flt"><input id="gc-q" placeholder="Search jobs" value="' + esc(S.q) + '"><label class="ck"><input type="checkbox" id="gc-jall"' + (showAll ? " checked" : "") + '> Show closed jobs</label><span class="mut">' + live + ' on the website · changes save automatically</span> <span id="gc-jsave" class="mut"></span></div>' +
+    '<div class="scroll"><table class="t jsheet"><thead><tr><th title="List on website">Web</th><th>Job</th><th>Owner / client</th><th>Location</th><th>PM</th><th>Superintendent</th><th>Contract $</th><th>Start</th><th>Finish</th><th>Active</th><th></th></tr></thead><tbody>' +
+    (rs.length ? rs.map(function (j) {
+      return '<tr data-jid="' + esc(j.id) + '"><td class="c"><input type="checkbox" data-n="WebPublish"' + (j.WebPublish === "Yes" ? " checked" : "") + '></td><td><b>' + esc(j.JobNo) + '</b><br><span class="sm">' + esc(j.JobName) + "</span></td><td>" + inp("OwnerClient", j.OwnerClient, "", "150px") + "</td><td>" + inp("Address", j.Address, "", "120px") + "</td><td>" + sel("PMName", j.PMName) + "</td><td>" + sel("SuperName", j.SuperName) + "</td><td>" + inp("ContractValue", j.ContractValue, "number", "110px") + "</td><td>" + inp("StartDate", j.StartDate, "date", "130px") + "</td><td>" + inp("FinishDate", j.FinishDate, "date", "130px") + '</td><td class="c"><input type="checkbox" data-n="Active"' + (j.Active !== "No" ? " checked" : "") + '></td><td><button class="btn ghost sm" data-web="' + esc(j.id) + '">Website details</button></td></tr>';
+    }).join("") : '<tr><td colspan="11" class="mut empty">No jobs.</td></tr>') + "</tbody></table></div>" +
+    '<p class="mut sm">Ticked jobs appear on bassettconstruction.net/projects. "Website details" sets the photo, title, market and short description shown there; if those are blank the job name and client are used.</p>';
+  E("gc-q").oninput = function () { S.q = this.value; var p = this.selectionStart; VIEWS.jobs(m); var q = E("gc-q"); q.focus(); q.setSelectionRange(p, p); };
+  E("gc-jall").onchange = function () { S.filter.jobsAll = this.checked ? "1" : ""; VIEWS.jobs(m); };
+  var msg = E("gc-jsave");
+  ROOT.querySelectorAll("tr[data-jid] [data-n]").forEach(function (el) {
+    el.onchange = function () {
+      var j = all.find(function (x) { return String(x.id) === el.closest("tr").getAttribute("data-jid"); }), n = el.getAttribute("data-n");
+      var v = el.type === "checkbox" ? (el.checked ? "Yes" : "No") : el.value;
+      if (n === "WebPublish" && v === "Yes" && !j.WebStatus) patchField("jobs", j, "WebStatus", j.Active === "No" ? "Completed" : "In progress").catch(function () {});
+      msg.textContent = "Saving…"; msg.className = "mut";
+      patchField("jobs", j, n, v).then(function () { msg.textContent = "Saved " + j.JobNo; if (n === "WebPublish") VIEWS.jobs(m); })
+        .catch(function (e) { msg.textContent = "Not saved: " + e.message; msg.className = "err"; });
+    };
+  });
+  ROOT.querySelectorAll("[data-web]").forEach(function (b) { b.onclick = function () { go("jobs", "form", all.find(function (x) { return String(x.id) === b.getAttribute("data-web"); })); }; });
+};
+
 VIEWS.gate = function (m) {
   var job = S.job;
   if (!job) {
@@ -679,10 +854,11 @@ VIEWS.gate = function (m) {
   var on = (S.data.gate || []).filter(function (v) { return v.JobNo === job && String(v.VisitDate).slice(0, 10) === T0; });
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-qr">QR code for this job</button>';
   E("gc-qr").onclick = function () { qrSign(job); };
-  E("gc-body").innerHTML = '<div class="kiosk"><div class="kin"><h2 class="h2">Sign in to ' + esc(jobName(job)) + '</h2><form id="kf"><label><span>Your name</span><input name="PersonName" required autocomplete="off"></label><label><span>Company</span><input name="Company" list="kco" required autocomplete="off"><datalist id="kco">' + (S.data.subs || []).map(function (s) { return "<option>" + esc(s.Company) + "</option>"; }).join("") + '</datalist></label><label><span>Phone</span><input name="Phone" inputmode="tel"></label><label class="ck"><input type="checkbox" name="Orientation" required> I have completed site orientation and will wear required PPE.</label><button class="btn big">Sign in</button><span id="gc-msg" class="mut"></span></form></div>' +
-    '<div class="kon"><h2 class="h2">On site now · ' + on.filter(function (v) { return !v.TimeOut; }).length + '</h2><ul class="lst">' + on.map(function (v) { return "<li><span><b>" + esc(v.PersonName) + "</b> " + esc(v.Company) + '<br><span class="mut sm">In ' + esc(v.TimeIn) + (v.TimeOut ? " · out " + esc(v.TimeOut) : "") + "</span></span>" + (v.TimeOut ? "" : '<button class="btn ghost sm" data-out="' + esc(v.id) + '">Sign out</button>') + "</li>"; }).join("") + "</ul></div></div>";
+  E("gc-body").innerHTML = '<div class="kiosk"><div class="kin"><h2 class="h2">Sign in to ' + esc(jobName(job)) + '</h2><form id="kf"><label><span>Your name</span><input name="PersonName" required autocomplete="off"></label><label><span>Company</span><input name="Company" list="kco" required autocomplete="off"><datalist id="kco">' + (S.data.subs || []).map(function (s) { return "<option>" + esc(s.Company) + "</option>"; }).join("") + '</datalist></label><label><span>Phone</span><input name="Phone" inputmode="tel"></label><label><span>I am signing in as</span><select name="SignInAs" id="k-as"><option>Sub foreman</option><option>Visitor</option><option>Inspector</option><option>Delivery</option></select></label><label id="k-hc"><span>How many of your crew are on site today (including you)?</span><input name="Headcount" type="number" min="1" inputmode="numeric" required></label><label><span id="k-wl">What is your crew working on today?</span><input name="WorkToday" autocomplete="off"></label><label class="ck"><input type="checkbox" name="Orientation" required> I have completed site orientation and will wear required PPE.</label><button class="btn big">Sign in</button><span id="gc-msg" class="mut"></span></form></div>' +
+    '<div class="kon"><h2 class="h2">On site now · ' + sum(on.filter(function (v) { return !v.TimeOut; }), function (v) { return Number(v.Headcount) > 0 ? Number(v.Headcount) : 1; }) + ' people</h2><ul class="lst">' + on.map(function (v) { return "<li><span><b>" + esc(v.PersonName) + "</b> " + esc(v.Company) + (Number(v.Headcount) > 0 ? " · crew of " + esc(v.Headcount) : "") + '<br><span class="mut sm">In ' + esc(v.TimeIn) + (v.TimeOut ? " · out " + esc(v.TimeOut) : "") + "</span></span>" + (v.TimeOut ? "" : '<button class="btn ghost sm" data-out="' + esc(v.id) + '">Sign out</button>') + "</li>"; }).join("") + "</ul></div></div>";
   var tm = function () { return new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
-  E("kf").onsubmit = async function (e) { e.preventDefault(); var F = this; await store.save("gate", { JobNo: job, VisitDate: T0, PersonName: F.PersonName.value, Company: F.Company.value, Phone: F.Phone.value, TimeIn: tm(), TimeOut: "", Orientation: "Yes" }); render(); };
+  E("kf").onsubmit = async function (e) { e.preventDefault(); var F = this; var sub = F.SignInAs.value === "Sub foreman"; await store.save("gate", { JobNo: job, VisitDate: T0, PersonName: F.PersonName.value, Company: F.Company.value, Phone: F.Phone.value, SignInAs: F.SignInAs.value, Headcount: sub ? Number(F.Headcount.value) || 1 : null, WorkToday: F.WorkToday.value, TimeIn: tm(), TimeOut: "", Orientation: "Yes", Source: "Kiosk" }); render(); };
+  E("k-as").onchange = function () { var sub = this.value === "Sub foreman"; E("k-hc").style.display = sub ? "" : "none"; E("kf").Headcount.required = sub; E("k-wl").textContent = sub ? "What is your crew working on today?" : "Reason for visit"; };
   ROOT.querySelectorAll("[data-out]").forEach(function (b) { b.onclick = async function () { var v = on.find(function (x) { return x.id === b.getAttribute("data-out"); }); v.TimeOut = tm(); await store.save("gate", v); render(); }; });
 };
 

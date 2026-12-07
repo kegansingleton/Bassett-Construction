@@ -50,6 +50,22 @@ var SCHEMA = {
  feedback:["Page~T","PageUrl~T","Category~T","Details~M","ReportedBy~T","LoginEmail~T","Device~M","Screenshot~M","Status~T","SubmittedAt~T"],
  absence:["EmployeeNumber~T","EmployeeName~T","AbsenceType~T","DateFrom~Do*","DateTo~Do","ApprovalStatus~T"],
  payrollsheet:["WeekStart~T*","EmployeeNumber~T","Kind~T","Marks~M","Notes~M","FinalizedBy~T","FinalizedAt~T"],
+ bids:["GC~T","Estimator~T","Scope~T","BidAmount~N","Status~T","AwardAmount~N","BidID~T","Notes~M","BidDate~Dt"],
+ certs:["EmployeeName~T","CertType~T","CertNumber~T","IssueDate~Dt","ExpiryDate~Dt","CardPhoto~M","Notes~M","Verified~B","AddedBy~T"],
+ closecall:["WorkerName~T","CloseCallDate~Dt*","CloseCallDateText~T","SupervisorName~T","Jobsite~T","ReportKind~T","InjuryType~T","BodyPart~T","InjuryDetails~M","AccidentType~T","IncidentDetails~M","SubmittedBy~T","SubmittedAt~T","ReportText~M","Status~T","ReviewNotes~M","ReviewedBy~T","Reward~T"],
+ safetystats:["Value~T"],
+ fleet:["UnitType~T","YearMakeModel~T","VIN~T","Plate~T","GVWR~T","AssignedTo~T","LastInspection~Dt","InspectionDue~Dt","RegistrationDue~Dt","InspectionDoc~M","Notes~M","OutOfService~T","OilDueMiles~N","Archived~T","ArchivedDate~T","ArchivedBy~T"],
+ incident:["IncidentType~T","IncidentDate~Dt*","IncidentTime~T","JobNo~T","JobName~T","Location~T","EmployeeName~T","JobTitle~T","ReportedBy~T","LoginEmail~T","SupervisorNotified~T","Witnesses~M","Description~M","Activity~M","BodyPart~T","InjuryNature~T","Treatment~T","ReturnedToWork~T","PropertyDamage~M","VehicleInvolved~T","ImmediateActions~M","RootCause~M","CorrectiveActions~M","OSHARecordable~T","OSHAClass~T","DaysAway~T","DaysRestricted~T","CaseNo~T","PrivacyCase~T","Status~T","PhotoFolder~M","ReportHTML~M","ReviewedBy~T","ReviewNotes~M","SubmittedAt~T","PhotoPaths~M"],
+ lookaheads:["WeekOf~Dt*","Project~T","SubmittedBy~T","ForemanSuper~T","AreasWeek1~M","AreasWeek2~M","MaterialsWeek1~M","MaterialsWeek2~M","ManpowerWeek1~M","ManpowerWeek2~M","DrawingNotes~T","Photos~T","Hurdles~M","LookAheadStatus~T","Additionalnotes~M","Certified~T","Signature~T","SubmittedAt~T","LoginEmail~T","LogText~M","LateFlag~T"],
+ rentals:["Category~T","Vendor~T","ContractNo~T","UnitNo~T","JobNo~T","JobName~T","Location~T","RequestedBy~T","LoginEmail~T","NeededDate~Dt","OnRentDate~Dt","PlannedOffDate~Dt","CallOffDate~Dt","CallOffNo~T","PickedUpDate~Dt","Status~T","Rate~T","RateCycle~T","Notes~M","StatusLog~M","OnRentNotified~T"],
+ toolboxsign:["TalkDate~Dt*","Topic~T","TalkID~T","Month~T","JobNo~T","JobName~T","Presenter~T","Mode~T","Attendees~M","AttendeeCount~N","Visitors~M","Comments~M","SignatureFolder~M","LoginEmail~T","SubmittedAt~T","ReportHTML~M"],
+ toolboxtalks:["Month~Dt*","TalkOrder~N","Pages~T","Points~M","FilePath~M","FileURL~M"],
+ training:["Topic~T","TrainingDate~Dt*","TrainingDateText~T","Instructor~T","Location~T","Attendees~M","AttendeeCount~N","Notes~M","SubmittedBy~T","SubmittedAt~T","ReportText~M"],
+ transmittal:["TransmittalDate~Dt*","FromPerson~T","ReceivedBy~T","PartyType~T","JobProject~T","ItemsTransmitted~M","LeftAtHandedTo~M","Notes~M","SubmittedBy~T","SubmittedAt~T","ReportText~M","PMEmail~T","PMName~T","ReceivedCompany~T","ReceivedSigned~T"],
+ fuel:["FillDate~Dt*","Vehicle~T","Driver~T","Mileage~N","Gallons~N","TotalCost~N","PricePerGallon~N","MPG~N","OilDueMiles~N","OilStatus~T","Flags~M","Station~T","Notes~M","PhotoPaths~M","LoginEmail~T","SubmittedAt~T","ReportHTML~M","VYear~T","Make~T","Model~T"],
+ writeup:["EmployeeName~T","EmployeeNumber~T","EmployeeEmail~T","IncidentDate~Dt","Category~T","Level~T","JobNo~T","JobName~T","Description~M","PriorDiscussion~M","CorrectiveAction~M","Consequence~M","SupervisorName~T","SupervisorEmail~T","SupervisorSig~M","EmployeeAck~T","EmployeeComments~M","EmployeeSig~M","WitnessName~T","WitnessSig~M","SignedAt~Dt","Status~T","PriorCount~N","ReviewNotes~M","ReviewedBy~T"],
+ writeuptally:["Level~T","IncidentDate~Dt"],
+ budget:["JobNo~T*","JobName~T","PhaseCode~T","PhaseDesc~T","CostTypeNo~T","CostType~T","Hours~N","Units~N","UM~T","Cost~N","LoadedAt~T"],
  drafts:["LoginEmail~T*","FormKey~T","Page~T","Label~T","SavedAt~N","Device~T","DraftJSON~M"]
 };
 /* add every GC module list (and the extra columns the GC tools use on Employee Master / Jobs) */
@@ -98,8 +114,14 @@ async function makeList(k){
   for(var i=0;i<missing.length;i++){ await g("POST","sites/"+SITE_ID+"/lists/"+existing.id+"/columns",col(missing[i])); log("  added column "+title+"."+missing[i].split("~")[0]); }
   cell.textContent=missing.length?("existed, added "+missing.length+" column(s)"):"already set up"; cell.className="ok";
 }
+var DOCLIBS=["Safety Data Sheets","Standard Operating Procedures"];
+async function makeLib(name){
+  try{ await g("GET","sites/"+SITE_ID+"/lists/"+encodeURIComponent(name)+"?$select=id"); log("Library exists: "+name); }
+  catch(e){ if(e.status!==404) throw e; await g("POST","sites/"+SITE_ID+"/lists",{displayName:name,list:{template:"documentLibrary"}}); log("Created library: "+name); }
+}
 async function run(){
   E("go").disabled=true; log("Site: "+SITE_ID);
+  for(var d=0;d<DOCLIBS.length;d++){ try{ await makeLib(DOCLIBS[d]); }catch(e){ log("ERROR library "+DOCLIBS[d]+": "+e.message); } }
   for(var k in SCHEMA){ try{ await makeList(k); }catch(e){ row(k).textContent="error: "+e.message; row(k).className="bad"; log("ERROR "+APP.lists[k]+": "+e.message); } }
   log("Done. Next: turn on item-level security for "+APP.lists.drafts+" (List settings → Advanced settings → Read access: only their own; Create and Edit access: only their own).");
 }
