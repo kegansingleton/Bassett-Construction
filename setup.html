@@ -46,6 +46,7 @@ var SCHEMA = {
  jobtasks:["JobNo~T*","JobName~T","PhaseCode~T","PhaseDesc~T","LineNum~T","LineDesc~T","BudgetHours~N","Active~T","PercentComplete~N","AdjustHours~N"],
  timecards:["WorkDate~Dt*","WorkDateText~T","EmployeeNumber~T","EmployeeName~T","PayType~T","JobNo~T","JobName~T","PhaseCode~T","LineNum~T","Hours~N","Foreman~T","ForemanEmail~T*","BatchId~T","SubmittedAt~T","Overtime~B"],
  dailylogs:["LogDate~Do*","Project~T","SubmittedBy~T","ForemanSuper~T","Weather~T","Temperature~T","WeatherImpactedWork~T","WeatherImpactDetail~M","CrewOnSite~M","TotalWorkers~N","RegularManHours~N","OvertimeManHours~N","LaborNotes~M","ActivityStatus~T","WorkPerformed~M","AreasLocations~T","Quantities~T","Equipment~M","DeliveriesReceived~M","ShortagesBackorders~T","Subcontractors~T","VisitorsInspectors~T","ToolboxTalkHeld~T","SafetyTopic~T","IncidentsNearMisses~M","SafetyNotes~T","InspectionsTests~M","QualityIssuesRework~M","ChallengeStatus~T","ChallengesDelays~M","DelayCause~T","DirectedOutOfScope~T","LookAheadStatus~T","NextDayPlan~M","Photos~T","AdditionalNotes~M","Certified~T","Signature~T","SubmittedAt~T","LoginEmail~T*","EscalatedTo~T","LogText~M","LateSubmission~T","Craft~T","PhotoPaths~M","ReportHTML~M"],
+ feedback:["Page~T","PageUrl~T","Category~T","Details~M","ReportedBy~T","LoginEmail~T","Device~M","Screenshot~M","Status~T","SubmittedAt~T"],
  drafts:["LoginEmail~T*","FormKey~T","Page~T","Label~T","SavedAt~N","Device~T","DraftJSON~M"]
 };
 /* add every GC module list (and the extra columns the GC tools use on Employee Master / Jobs) */

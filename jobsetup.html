@@ -79,7 +79,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
 <div class="wrap" id="app" style="display:none">
   <div class="card">
     <h2>Load a job's task schedule</h2>
-    <p class="help">Export the <b>VM JC Task Schedule</b> for a job from your accounting system as a CSV, then drop it below. This reads the job number, phases, and line codes automatically and loads them so foremen can pick them on their timecards. Re-drop a newer export any time to refresh a job.</p>
+    <p class="help">Export the <b>VM JC Task Schedule</b> for a job from Viewpoint as a CSV, then drop it below. This reads the job number, phases, and line codes automatically and loads them so foremen can pick them on their timecards. Re-drop a newer export any time to refresh a job.</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".csv,text/csv">
       <div><b>Drop the task schedule CSV here</b><br><span class="mut">or tap to choose a file</span></div>
@@ -213,7 +213,7 @@ function clean(s){return (s||"").replace(/\s+/g," ").trim();}
 /* Vista exports budgets like "1,234.00" — parseFloat stops at the comma (1,234 -> 1), so strip commas/$ first */
 function hrs(v){ var n=parseFloat(String(v==null?"":v).replace(/[^0-9.\-]/g,"")); return isNaN(n)?0:n; }
 
-/* ===== EXTRACT job/phase/line from your accounting system export ===== */
+/* ===== EXTRACT job/phase/line from Viewpoint export ===== */
 function extract(rows){
   var jobs={}, curJob=null, curName=null;
   for(var k=0;k<rows.length;k++){

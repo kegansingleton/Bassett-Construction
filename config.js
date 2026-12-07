@@ -38,7 +38,7 @@ window.APP = {
     compliance:{ h: "/gc.html#compliance", i: "&#128737;", n: "Compliance Report",  s: "COIs, fleet, certs, dailies" },
     subs:      { h: "/gc.html#subs",       i: "&#127959;", n: "Subcontractors",     s: "Directory and insurance" },
     fleet:     { h: "/gc.html#fleet",      i: "&#128665;", n: "Fleet & Equipment",  s: "Units, renewals, service" },
-    employees: { h: "/gc.html#employees",  i: "&#128100;", n: "Employee Setup",     s: "Roles: owner, admin, PM, super" },
+    employees: { h: "/employees.html",     i: "&#128100;", n: "Employee Setup",     s: "Drop the Vista CSV, set roles" },
     webjobs:   { h: "/gc.html#jobs",       i: "&#127760;", n: "Jobs & Website",     s: "Publish projects to the site" }
   },
   sections: [
@@ -67,7 +67,7 @@ window.APP = {
     drafts: "Form Drafts",
     gcdaily: "GC Daily Reports", punch: "Punch Items", schedule: "Schedule Activities", rfis: "RFIs",
     submittals: "Submittals", changes: "Change Events", meetings: "OAC Meetings", gate: "Gate Log",
-    subs: "Subcontractors", fleet: "Fleet"
+    subs: "Subcontractors", fleet: "Fleet", feedback: "Portal Feedback"
   }
 };
 APP.emailRe = new RegExp("@" + APP.emailDomain.replace(/\./g, "\\.") + "$", "i");

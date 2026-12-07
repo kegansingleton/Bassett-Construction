@@ -63,7 +63,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
 <div id="gate" class="gate"><div class="box">
   <img src="/logo.png" alt="Bassett Construction" style="height:74px;width:auto;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
   <h1>Bassett Construction</h1>
-  <p>Employee Setup. Sign in to refresh the crew list from an employee export.</p>
+  <p>Employee Setup. Sign in to refresh the crew list from a Vista employee export.</p>
   <button id="signin">Sign in with Microsoft</button>
   <div id="gateMsg" style="margin-top:14px;font-size:13px;opacity:.9"></div>
 </div></div>
@@ -96,8 +96,8 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
   </div>
 
   <div class="card">
-    <h2>Refresh the crew list from your accounting system</h2>
-    <p class="help">Export the <b>PR Employee List (Active Only)</b> from your accounting system as a CSV and drop it below. New hires are added, name changes are updated, and anyone no longer on the list is marked <b>Inactive</b> (not deleted). Foreman, Shop, Admin and Office checkboxes and login emails on existing employees are <b>never changed</b> by an upload. Past timecards keep their names.</p>
+    <h2>Refresh the crew list from Vista</h2>
+    <p class="help">Export the <b>PR Employee List (Active Only)</b> from Vista as a CSV and drop it below. New hires are added, name changes are updated, and anyone no longer on the list is marked <b>Inactive</b> (not deleted). Foreman, Shop, Admin and Office checkboxes and login emails on existing employees are <b>never changed</b> by an upload. Past timecards keep their names.</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".csv,text/csv">
       <div><b>Drop the Vista employee CSV here</b><br><span class="mut">or tap to choose a file</span></div>
@@ -343,7 +343,7 @@ function parseCSV(text){
 }
 function clean(s){return (s||"").replace(/\s+/g," ").trim();}
 
-/* ===== EXTRACT employees from your accounting system PR report ===== */
+/* ===== EXTRACT employees from Vista PR report ===== */
 function extractEmployees(rows){
   var out=[], seen={};
   rows.forEach(function(r){
