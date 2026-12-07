@@ -140,7 +140,7 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 var SITE_ID=APP.site;
 var LIST={emp:APP.list("employees"),jobtasks:APP.list("jobtasks"),tc:APP.list("timecards"),jobs:APP.list("jobs")};
 /* shop-fab phase codes — logging time to these prompts a shop-run reminder */
-var FAB_CODES={"1210":"Pre-assembly","1220":"Hangers","1230":"Duct","1240":"Welded steel","1250":"Fittings","1810":"Steel pipe","1820":"Copper","1830":"PVC","1840":"Cast iron","1850":"Aquatherm","1860":"Fixture fab"};
+var FAB_CODES={};
 var GRAPH="https://graph.microsoft.com/v1.0/sites/"+SITE_ID+"/lists/";
 var SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
 var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
