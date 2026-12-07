@@ -50,11 +50,12 @@ var M = GC.modules = {
    { n: "SubmittedByEmail", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 }],
   cols: ["ReportDate", "JobNo", "Superintendent", "Weather", "_crew", "_delays"], sort: "-ReportDate" },
  punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "pm", "super", "sub"], custom: "punch",
-  blurb: "Subs see only their items, add photos and mark them ready. Only the super or PM closes them.",
+  blurb: "Subs see only their items and need a photo to finish one. Items flagged for approval wait for the super; the rest close when the sub marks them done.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "ItemNo", l: "Item #", t: "N" }, { n: "Location", t: "T", req: 1 }, { n: "Description", t: "M", req: 1 },
    { n: "Trade", t: "C", o: TRADES }, { n: "AssignedSub", l: "Assigned to", t: "sub", idx: 1 }, { n: "SharedWith", l: "Also shared with", t: "T" },
    { n: "Status", t: "C", o: ["Open", "Ready for review", "Closed", "Rejected"], def: "Open", idx: 1 }, { n: "Due", t: "D" },
+   { n: "SuperApproval", l: "Superintendent must approve before it comes off the list", t: "C", o: ["Yes", "No"], def: "Yes" },
    { n: "Photos", t: "P" }, { n: "SubNotes", l: "Sub notes", t: "M" }, { n: "ClosedBy", l: "Closed by", t: "T", ro: 1 }, { n: "ClosedOn", l: "Closed on", t: "D", ro: 1 }],
   cols: ["ItemNo", "Location", "Description", "AssignedSub", "Due", "Status"], sort: "ItemNo", filters: ["JobNo", "AssignedSub", "Status"],
   chip: { Open: "red", "Ready for review": "amber", Closed: "green", Rejected: "grey" } },
@@ -627,11 +628,14 @@ VIEWS.punchDetail = function (m, r) {
   E("gc-body").innerHTML = '<div class="card"><div class="ptop"><h2 class="h2">#' + esc(r.ItemNo) + " · " + esc(r.Location) + "</h2>" + show(m, "Status", r.Status) + "</div><p>" + esc(r.Description) + '</p><dl class="dl"><dt>Job</dt><dd>' + esc(r.JobNo + " " + jobName(r.JobNo)) + "</dd><dt>Assigned to</dt><dd>" + esc(r.AssignedSub) + "</dd>" + (r.SharedWith ? "<dt>Also shared with</dt><dd>" + esc(r.SharedWith) + "</dd>" : "") + "<dt>Due</dt><dd>" + fd(r.Due) + "</dd>" + (r.ClosedBy ? "<dt>Closed</dt><dd>" + esc(r.ClosedBy) + " " + fd(r.ClosedOn) + "</dd>" : "") + "</dl>" +
     '<div class="ph">' + rows(r.Photos).map(function (p) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt=""></a>'; }).join("") + "</div>" +
     (r.Status !== "Closed" ? '<label class="wide"><span>Notes from the sub</span><textarea id="pn" rows="3">' + esc(r.SubNotes) + '</textarea></label><label class="up"><span>Add photo</span><input type="file" accept="image/*" id="pu"></label><div class="fa">' +
-      (S.role === "sub" ? '<button class="btn" id="pr">Mark ready for review</button>' : "") +
+      (S.role === "sub" ? '<button class="btn" id="pr">' + (r.SuperApproval === "No" ? "Mark complete" : "Mark ready for review") + "</button>" : "") +
       (canClose ? '<button class="btn" id="pc">Close item</button> <button class="btn ghost" id="pj">Send back to sub</button>' : "") + '<span id="gc-msg" class="mut"></span></div>' : '<p class="mut">' + esc(r.SubNotes) + "</p>") + "</div>";
   async function save(st) { r.SubNotes = E("pn").value; if (st) r.Status = st; if (st === "Closed") { r.ClosedBy = S.me.name; r.ClosedOn = T0; } E("gc-msg").textContent = "Saving…"; await store.save("punch", r); go("punch", "detail", r); }
   if (E("pu")) E("pu").onchange = async function () { E("gc-msg").textContent = "Uploading…"; var p = await store.upload("punch", this.files[0]); r.Photos = rows(r.Photos).concat([p]); await save(); };
-  if (E("pr")) E("pr").onclick = function () { save("Ready for review"); };
+  if (E("pr")) E("pr").onclick = function () {
+    if (!rows(r.Photos).length) { E("gc-msg").innerHTML = '<span class="err">Add a photo of the finished work first.</span>'; return; }
+    save(r.SuperApproval === "No" ? "Closed" : "Ready for review");
+  };
   if (E("pc")) E("pc").onclick = function () { save("Closed"); };
   if (E("pj")) E("pj").onclick = function () { save("Open"); };
 };
