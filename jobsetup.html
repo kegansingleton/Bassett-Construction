@@ -216,15 +216,16 @@ function hrs(v){ var n=parseFloat(String(v==null?"":v).replace(/[^0-9.\-]/g,""))
 /* ===== EXTRACT job/phase/line from Viewpoint export ===== */
 function extract(rows){
   if(rows.length && String(rows[0][0]||"").indexOf("JC Cost Type Phases")===0){
+    /* Bassett: phase kept exactly as Viewpoint shows it ("0100. 5."), no separate line number */
     var J={};
     rows.forEach(function(r){
       if(!/^1\s/.test(String(r[4]||"").trim())) return;
-      var jn=String(r[5]||"").trim(), nm=clean(r[6]), seg=String(r[7]||"").split(".").map(function(x){return x.trim();});
-      if(!jn||!seg[0]||!seg[1]||seg[2]) return;
+      var jn=String(r[5]||"").trim(), nm=clean(r[6]), code=String(r[7]||"").replace(/\s+$/,"");
+      if(!jn||!code.trim()) return;
       var d=clean(r[8]).replace(/\s*-\s*Labor$/,"");
       if(!J[jn]) J[jn]={name:nm, seen:{}, rows:[]};
-      var key=seg[0]+"|"+seg[1]; if(J[jn].seen[key]) return; J[jn].seen[key]=1;
-      J[jn].rows.push({phase:seg[0], pdesc:d, line:seg[1], ldesc:d, budget:""});
+      if(J[jn].seen[code]) return; J[jn].seen[code]=1;
+      J[jn].rows.push({phase:code, pdesc:d, line:"", ldesc:d, budget:""});
     });
     return J;
   }
