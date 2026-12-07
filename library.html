@@ -56,7 +56,7 @@ input:focus{outline:none;border-color:var(--vm);box-shadow:0 0 0 3px rgba(215,25
 .gate h1{font-size:22px;margin:0 0 6px}.gate p{opacity:.9;font-size:14px;margin:0 0 20px}
 .gate button{background:#fff;color:var(--vm2);border:none;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
 .admin{font-size:12px;margin-top:16px;text-align:center}.admin a{color:var(--mut)}
-</style>
+.up{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}.uprow{display:flex;gap:8px;margin:8px 0}.uprow select,.uprow input{padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}.drop{display:block;border:2px dashed #c9ced6;border-radius:12px;padding:22px;text-align:center;cursor:pointer;color:#555}.drop.on{border-color:#d7191f;background:#fbe9ec}.upnote{font-size:12px;color:#6b7280;margin-top:6px}</style>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
 <script src="/roles.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -256,7 +256,44 @@ async function adminLink(){
   var ok=VM_SUPER.indexOf(loginEmail)>-1;
   if(!ok){ try{ var url=SITEURL+"/lists/"+EMP+"/items?$expand=fields($select=EmployeeName,LoginEmail,Admin,Active)&$top=999"; while(url&&!ok){ var j=await gget(url);
     (j.value||[]).forEach(function(it){ var f=it.fields||{}; var em=(f.LoginEmail||"").toLowerCase().trim()||autoEmail(f.EmployeeName); if(em===loginEmail&&yes(f.Admin)&&(f.Active||"Yes")!=="No") ok=true; }); url=j["@odata.nextLink"]||null; } }catch(e){} }
-  if(ok&&DRIVE&&DRIVE.webUrl) E("admin").innerHTML='Admins: <a href="'+esc(DRIVE.webUrl)+'" target="_blank" rel="noopener">add or update files in SharePoint</a>';
+  if(ok&&DRIVE) adminUpload();
+}
+/* admins: drop PDFs here, they go straight into the library (optionally into a folder) and show up in the list */
+function adminUpload(){
+  var tops={}; FILES.forEach(function(f){ if(f.top) tops[f.top]=1; });
+  E("admin").innerHTML='<div class="up"><b>Add documents</b> <span class="upnote">(admins only)</span>'+
+    '<div class="uprow"><select id="upFolder"><option value="">No folder</option>'+Object.keys(tops).sort().map(function(t){ return '<option>'+esc(t)+'</option>'; }).join("")+'<option value="__new">+ New folder…</option></select>'+
+    '<input id="upNew" placeholder="New folder name" style="display:none"></div>'+
+    '<label class="drop" id="upDrop"><input type="file" id="upFile" accept=".pdf,.doc,.docx,.xls,.xlsx" multiple hidden>Drop PDFs here or <u>choose files</u></label><div id="upMsg" class="upnote"></div>'+
+    (DRIVE.webUrl?'<div class="upnote">Need to rename, move or delete? <a href="'+esc(DRIVE.webUrl)+'" target="_blank" rel="noopener">Open in SharePoint</a></div>':'')+'</div>';
+  E("upFolder").onchange=function(){ E("upNew").style.display=this.value==="__new"?"":"none"; };
+  var drop=E("upDrop");
+  drop.ondragover=function(e){ e.preventDefault(); drop.classList.add("on"); };
+  drop.ondragleave=function(){ drop.classList.remove("on"); };
+  drop.ondrop=function(e){ e.preventDefault(); drop.classList.remove("on"); sendFiles(e.dataTransfer.files); };
+  E("upFile").onchange=function(){ sendFiles(this.files); this.value=""; };
+}
+async function sendFiles(list){
+  var files=Array.prototype.slice.call(list||[]); if(!files.length) return;
+  var sel=E("upFolder").value, folder=sel==="__new"?E("upNew").value.trim():sel; folder=folder.replace(/[\\:*?"<>|#%]/g,"").replace(/^\/+|\/+$/g,"");
+  var msg=E("upMsg"), done=0, t=await getToken();
+  for(var i=0;i<files.length;i++){
+    var f=files[i], name=f.name.replace(/[\\:*?"<>|#%]/g,"_"), path=(folder?folder.split(" / ").join("/")+"/":"")+name;
+    msg.textContent="Uploading "+name+" ("+(i+1)+" of "+files.length+")…";
+    try{
+      var base=G+"/drives/"+DRIVE.id+"/root:/"+encodeURI(path);
+      if(f.size<4*1024*1024){
+        var r=await fetch(base+":/content",{method:"PUT",headers:{Authorization:"Bearer "+t},body:f}); if(!r.ok) throw new Error("HTTP "+r.status);
+      } else {
+        var s=await fetch(base+":/createUploadSession",{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify({item:{"@microsoft.graph.conflictBehavior":"replace"}})}); if(!s.ok) throw new Error("HTTP "+s.status);
+        var up=(await s.json()).uploadUrl, CH=10*327680*3;
+        for(var p=0;p<f.size;p+=CH){ var end=Math.min(p+CH,f.size), rr=await fetch(up,{method:"PUT",headers:{"Content-Range":"bytes "+p+"-"+(end-1)+"/"+f.size},body:f.slice(p,end)}); if(!rr.ok&&rr.status!==202) throw new Error("HTTP "+rr.status); }
+      }
+      done++;
+    }catch(e){ msg.textContent="Couldn't upload "+name+": "+e.message; return; }
+  }
+  msg.textContent="Added "+done+" document"+(done===1?"":"s")+". Refreshing the list…";
+  FILES=[]; await walk(); render(); adminUpload(); E("upMsg").textContent="Added "+done+" document"+(done===1?"":"s")+".";
 }
 </script>
 <script src="/feedback.js" defer></script>

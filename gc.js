@@ -32,7 +32,7 @@ var TRADES = ["Sitework", "Concrete", "Masonry", "Steel", "Carpentry", "Roofing"
 var M = GC.modules = {
  dashboard: { title: "Owner Dashboard", group: "Office", who: ["owner"], custom: "dashboard", blurb: "Every job at a glance: progress, money in motion, what's late." },
  compliance: { title: "Compliance Report", group: "Office", who: ["owner", "admin", "pm"], custom: "compliance", blurb: "COIs, fleet renewals, certifications, missing daily reports and toolbox talks." },
- gcdaily: { title: "GC Daily Report", list: "GC Daily Reports", group: "Field", who: ["owner", "pm", "super"], custom: "gcdaily",
+ gcdaily: { title: "GC Daily Report", list: "GC Daily Reports", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "gcdaily",
   blurb: "Subs on site, self-perform crew, deliveries, delays and directives, with an owner-ready report.",
   fields: [
    { n: "ReportDate", l: "Date", t: "D", req: 1, idx: 1 }, { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Superintendent", t: "T" },
@@ -49,7 +49,7 @@ var M = GC.modules = {
    { n: "WorkSummary", l: "Work summary", t: "M" }, { n: "Photos", t: "P" }, { n: "Notes", t: "M" },
    { n: "SubmittedByEmail", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 }],
   cols: ["ReportDate", "JobNo", "Superintendent", "Weather", "_crew", "_delays"], sort: "-ReportDate" },
- punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "pm", "super", "sub"], custom: "punch",
+ punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "admin", "pm", "super", "sub"], custom: "punch",
   blurb: "Subs see only their items and need a photo to finish one. Items flagged for approval wait for the super; the rest close when the sub marks them done.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "ItemNo", l: "Item #", t: "N" }, { n: "Location", t: "T", req: 1 }, { n: "Description", t: "M", req: 1 },
@@ -59,7 +59,7 @@ var M = GC.modules = {
    { n: "Photos", t: "P" }, { n: "SubNotes", l: "Sub notes", t: "M" }, { n: "ClosedBy", l: "Closed by", t: "T", ro: 1 }, { n: "ClosedOn", l: "Closed on", t: "D", ro: 1 }],
   cols: ["ItemNo", "Location", "Description", "AssignedSub", "Due", "Status"], sort: "ItemNo", filters: ["JobNo", "AssignedSub", "Status"],
   chip: { Open: "red", "Ready for review": "amber", Closed: "green", Rejected: "grey" } },
- schedule: { title: "Schedule & Progress", list: "Schedule Activities", group: "Field", who: ["owner", "pm", "super", "sub"], custom: "schedule",
+ schedule: { title: "Schedule & Progress", list: "Schedule Activities", group: "Field", who: ["owner", "admin", "pm", "super", "sub"], custom: "schedule",
   blurb: "Activities by trade with % complete, weighted by value. Subs update weekly; the super approves.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Activity", t: "T", req: 1 }, { n: "Trade", t: "C", o: TRADES }, { n: "Sub", l: "Performed by", t: "sub" },
@@ -67,7 +67,7 @@ var M = GC.modules = {
    { n: "Value", l: "Schedule of values $", t: "$" }, { n: "BudgetHours", l: "Budget hours", t: "N" }, { n: "Pct", l: "% complete", t: "N" },
    { n: "PendingPct", l: "Sub-reported % (awaiting approval)", t: "N", ro: 1 }, { n: "Notes", t: "M" }],
   cols: ["Activity", "Sub", "Start", "Finish", "Pct"], sort: "Start", filters: ["JobNo"] },
- rfis: { title: "RFI Log", list: "RFIs", group: "Project", who: ["owner", "pm", "super"],
+ rfis: { title: "RFI Log", list: "RFIs", group: "Project", who: ["owner", "admin", "pm", "super"],
   blurb: "Ball-in-court and days open on every question.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "RFINo", l: "RFI #", t: "N", req: 1 }, { n: "Subject", t: "T", req: 1 }, { n: "Question", t: "M" },
@@ -76,7 +76,7 @@ var M = GC.modules = {
    { n: "Status", t: "C", o: ["Open", "Answered", "Closed"], def: "Open" }, { n: "CostImpact", l: "Cost impact", t: "C", o: ["TBD", "No", "Yes"] }, { n: "ScheduleImpact", l: "Schedule impact", t: "C", o: ["TBD", "No", "Yes"] }],
   cols: ["RFINo", "Subject", "BallInCourt", "Sent", "_open", "Status"], sort: "-RFINo", filters: ["JobNo", "Status", "BallInCourt"],
   chip: { Open: "red", Answered: "amber", Closed: "green" } },
- submittals: { title: "Submittal Log", list: "Submittals", group: "Project", who: ["owner", "pm", "super"],
+ submittals: { title: "Submittal Log", list: "Submittals", group: "Project", who: ["owner", "admin", "pm", "super"],
   blurb: "Spec section, sub, ball-in-court and turnaround.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "SubmittalNo", l: "Submittal #", t: "T", req: 1 }, { n: "SpecSection", l: "Spec section", t: "T" }, { n: "Description", t: "T", req: 1 },
@@ -85,7 +85,7 @@ var M = GC.modules = {
    { n: "Status", t: "C", o: ["Pending", "Approved", "Approved as noted", "Revise & resubmit", "Rejected"], def: "Pending" }, { n: "Notes", t: "M" }],
   cols: ["SubmittalNo", "SpecSection", "Description", "Sub", "BallInCourt", "_open", "Status"], sort: "SubmittalNo", filters: ["JobNo", "Status", "BallInCourt"],
   chip: { Pending: "amber", Approved: "green", "Approved as noted": "green", "Revise & resubmit": "red", Rejected: "red" } },
- changes: { title: "Change Tracking", list: "Change Events", group: "Project", who: ["owner", "pm"], custom: "changes",
+ changes: { title: "Change Tracking", list: "Change Events", group: "Project", who: ["owner", "admin", "pm"], custom: "changes",
   blurb: "Potential change → owner change order → sub change order, with the money at each step.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "PCONo", l: "PCO #", t: "N", req: 1 }, { n: "Title", t: "T", req: 1 }, { n: "Source", t: "C", o: ["RFI", "Owner directive", "Architect directive", "Field condition", "Value engineering"] },
@@ -94,14 +94,14 @@ var M = GC.modules = {
    { n: "Sub", l: "Sub involved", t: "sub" }, { n: "SubAmount", l: "Sub CO amount", t: "$" }, { n: "SCONo", l: "Sub CO #", t: "T" }, { n: "DaysAdded", l: "Days added", t: "N" }, { n: "Notes", t: "M" }],
   cols: ["PCONo", "Title", "Source", "Stage", "EstCost", "OwnerAmount", "SubAmount"], sort: "-PCONo", filters: ["JobNo", "Stage"],
   chip: { Potential: "grey", Priced: "amber", "Submitted to owner": "amber", "Owner approved": "green", Rejected: "red" } },
- meetings: { title: "OAC Meetings", list: "OAC Meetings", group: "Project", who: ["owner", "pm", "super"], custom: "meetings",
+ meetings: { title: "OAC Meetings", list: "OAC Meetings", group: "Project", who: ["owner", "admin", "pm", "super"], custom: "meetings",
   blurb: "Owner-architect-contractor minutes with action items that carry forward.",
   fields: [
    { n: "MeetingDate", l: "Date", t: "D", req: 1 }, { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "MeetingNo", l: "Meeting #", t: "N" }, { n: "Attendees", t: "M" },
    { n: "Discussion", t: "M" }, { n: "ActionItems", l: "Action items", t: "R", f: [{ n: "Item", t: "T" }, { n: "Owner", l: "Who", t: "T" }, { n: "Due", t: "D" }, { n: "Status", t: "C", o: ["Open", "Done"] }] },
    { n: "NextMeeting", l: "Next meeting", t: "D" }],
   cols: ["MeetingNo", "MeetingDate", "JobNo", "_actions", "NextMeeting"], sort: "-MeetingDate", filters: ["JobNo"] },
- gate: { title: "Gate Sign-In", list: "Gate Log", group: "Field", who: ["owner", "pm", "super"], custom: "gate",
+ gate: { title: "Gate Sign-In", list: "Gate Log", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "gate",
   blurb: "Kiosk on the super's tablet: everyone signs in and out, with orientation check.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "VisitDate", l: "Date", t: "D", idx: 1 }, { n: "PersonName", l: "Name", t: "T", req: 1 }, { n: "Company", t: "T", req: 1 },
