@@ -46,7 +46,8 @@ var M = GC.modules = {
    { n: "Delays", t: "R", f: [{ n: "Description", t: "T" }, { n: "Responsible", l: "Responsible party", t: "C", o: ["Owner", "Architect", "Bassett", "Subcontractor", "Weather", "Utility", "Other"] }, { n: "HoursLost", l: "Hours lost", t: "N" }] },
    { n: "Directives", l: "Owner / architect directives", t: "R", f: [{ n: "From", t: "T" }, { n: "Description", t: "T" }, { n: "PotentialChange", l: "Potential change?", t: "C", o: ["Yes", "No"] }] },
    { n: "ToolboxTopic", l: "Toolbox talk topic", t: "T" }, { n: "Incidents", l: "Incidents / near misses", t: "M" },
-   { n: "WorkSummary", l: "Work summary", t: "M" }, { n: "Photos", t: "P" }, { n: "Notes", t: "M" }],
+   { n: "WorkSummary", l: "Work summary", t: "M" }, { n: "Photos", t: "P" }, { n: "Notes", t: "M" },
+   { n: "SubmittedByEmail", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 }],
   cols: ["ReportDate", "JobNo", "Superintendent", "Weather", "_crew", "_delays"], sort: "-ReportDate" },
  punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "pm", "super", "sub"], custom: "punch",
   blurb: "Subs see only their items, add photos and mark them ready. Only the super or PM closes them.",
@@ -411,6 +412,7 @@ function form(m, rec) {
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button>';
   E("gc-back").onclick = function () { go(m.key); };
   var html = '<form id="gc-form" class="frm">' + (m.fields || []).map(function (f) {
+    if (f.hide) return "";
     var v = r[f.n], lock = f.ro || (subEdit && ["Photos", "SubNotes", "PendingPct"].indexOf(f.n) < 0);
     if (subEdit && f.n === "PendingPct") lock = false;
     if (f.t === "R") return '<fieldset class="rep" data-rep="' + f.n + '"><legend>' + esc(f.l || f.n) + '</legend><div class="rrs">' + rows(v).map(function (x, i) { return repRow(f, x, i); }).join("") + '</div><button type="button" class="btn ghost sm" data-addrow="' + f.n + '">+ Add row</button></fieldset>';
@@ -438,6 +440,7 @@ function form(m, rec) {
     if (miss.length) { E("gc-msg").innerHTML = '<span class="err">Fill in: ' + miss.map(function (f) { return esc(f.l || f.n); }).join(", ") + "</span>"; return; }
     if (m.key === "schedule" && subEdit && r.PendingPct !== "") r.PendingPct = +r.PendingPct;
     E("gc-msg").textContent = "Saving…";
+    if (m.key === "gcdaily") { r.SubmittedByEmail = r.SubmittedByEmail || S.me.email || ""; r.ReportHTML = dailyEmailHtml(r); }
     try { var saved = await store.save(m.key, r); if (m.onSave) await m.onSave(saved, rec); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "list", VIEWS[m.custom + "Detail"] ? saved : null); }
     catch (er) { E("gc-msg").innerHTML = '<span class="err">Not saved: ' + esc(er.message) + "</span>"; }
   };
@@ -649,6 +652,29 @@ VIEWS.meetings = function (m) {
 };
 
 VIEWS.gcdaily = function (m) { listView(m); };
+/* email-ready copy of the daily report (inline styles only; the flow mails it from reports@ and saves a PDF) */
+function dailyEmailHtml(r) {
+  var td = 'style="border:1px solid #ddd;padding:5px 8px;font-size:13px;vertical-align:top"', th = 'style="border:1px solid #ddd;padding:5px 8px;font-size:12px;background:#f3f4f6;text-align:left"';
+  function tbl(title, data, cols) { data = rows(data).filter(function (x) { return cols.some(function (c) { return x[c[0]]; }); }); if (!data.length) return ""; return '<h3 style="font-size:15px;margin:16px 0 6px;color:#8f0f14">' + esc(title) + '</h3><table style="border-collapse:collapse;width:100%"><tr>' + cols.map(function (c) { return "<th " + th + ">" + esc(c[1]) + "</th>"; }).join("") + "</tr>" + data.map(function (x) { return "<tr>" + cols.map(function (c) { return "<td " + td + ">" + esc(x[c[0]]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>"; }
+  var subs = rows(r.SubsOnSite), sp = rows(r.SelfPerform), men = sum(subs, function (s) { return s.Headcount; }) + sp.length, hrs = sum(subs, function (s) { return s.Hours; }) + sum(sp, function (s) { return s.Hours; });
+  var para = function (h, t) { return t ? '<h3 style="font-size:15px;margin:16px 0 6px;color:#8f0f14">' + h + '</h3><p style="font-size:14px;margin:0;white-space:pre-wrap">' + esc(t) + "</p>" : ""; };
+  return '<div style="font-family:Arial,Helvetica,sans-serif;color:#111;max-width:760px">' +
+    '<div style="border-bottom:3px solid #d7191f;padding-bottom:8px;margin-bottom:10px"><div style="font-size:20px;font-weight:bold">Daily Report · ' + esc(fd(r.ReportDate)) + '</div><div style="font-size:15px">' + esc(r.JobNo + " · " + jobName(r.JobNo)) + '</div><div style="font-size:13px;color:#555">Superintendent: ' + esc(r.Superintendent || "") + "</div></div>" +
+    '<p style="font-size:14px"><b>' + men + "</b> workers · <b>" + num(hrs) + "</b> man-hours · <b>" + subs.length + "</b> subs · Weather: " + esc((r.Weather || "") + (r.TempHigh ? " " + r.TempHigh + "°/" + (r.TempLow || "") + "°" : "")) + (r.WeatherImpact && r.WeatherImpact !== "None" ? " (" + esc(r.WeatherImpact) + ")" : "") + "</p>" +
+    para("Summary", r.WorkSummary) +
+    tbl("Subcontractors on site", subs, [["Company", "Company"], ["Trade", "Trade"], ["Headcount", "Crew"], ["Hours", "Hours"], ["Work", "Work performed"]]) +
+    tbl("Bassett crew", sp, [["Name", "Name"], ["Hours", "Hours"], ["Work", "Work performed"]]) +
+    tbl("Visitors & inspections", r.Visitors, [["Name", "Name"], ["Company", "Company"], ["Purpose", "Purpose"], ["Result", "Result"]]) +
+    tbl("Deliveries", r.Deliveries, [["Supplier", "Supplier"], ["Material", "Material"], ["Ticket", "Ticket"]]) +
+    tbl("Equipment", r.Equipment, [["Unit", "Unit"], ["Owner", "Owned by"], ["Hours", "Hours"]]) +
+    tbl("Delays", r.Delays, [["Description", "Description"], ["Responsible", "Responsible"], ["HoursLost", "Hours lost"]]) +
+    tbl("Owner / architect directives", r.Directives, [["From", "From"], ["Description", "Description"], ["PotentialChange", "Potential change"]]) +
+    para("Safety", "Toolbox talk: " + (r.ToolboxTopic || "none recorded") + "\nIncidents / near misses: " + (r.Incidents || "none")) +
+    para("Notes", r.Notes) +
+    (rows(r.Photos).length ? '<p style="font-size:13px">' + rows(r.Photos).length + ' photo(s) attached in the portal.</p>' : "") +
+    '<p style="font-size:12px;color:#666;margin-top:18px">Bassett Construction Company · sent from the employee portal</p></div>';
+}
+
 VIEWS.gcdailyDetail = function (m, r) {
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button> <button class="btn ghost" id="gc-edit">Edit</button> <button class="btn" id="gc-pr">Print / PDF</button>';
   E("gc-back").onclick = function () { go("gcdaily"); }; E("gc-edit").onclick = function () { go("gcdaily", "form", r); }; E("gc-pr").onclick = function () { try { window.print(); } catch (e) {} };
