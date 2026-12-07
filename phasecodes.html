@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bassett Construction — Add Phase Codes</title>
+<style>
+:root{--vm:#d7191f;--vm2:#8f0f14;--gold:#c8932a;--bg:#f4f5f7;--card:#fff;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;--good:#15803d;--shadow:0 1px 3px rgba(0,0,0,.06);}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.wrap{max-width:900px;margin:0 auto;padding:0 12px 60px}
+header.app{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header.app img.logo{height:46px;background:#fff;border-radius:10px;padding:5px 9px;box-shadow:0 2px 8px rgba(0,0,0,.25);margin-bottom:8px}
+header.app h1{margin:0;font-size:19px;font-weight:700}
+header.app .sub{font-size:12px;opacity:.9;margin-top:2px}
+#who{font-size:12px;opacity:.95;margin-top:6px}
+.gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;text-align:center;padding:20px}
+.gate img{height:72px;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.gate button{margin-top:16px;font-size:16px;font-weight:600;border:none;border-radius:10px;padding:12px 22px;background:#fff;color:var(--vm2);cursor:pointer}
+.denied{max-width:420px;margin:60px auto;text-align:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px 24px;box-shadow:var(--shadow)}
+.denied h2{color:var(--vm2);margin:0 0 8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px;margin-top:14px}
+.card h2{font-size:15px;color:var(--vm2);margin:0 0 12px;text-transform:uppercase;letter-spacing:.4px}
+label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);margin:10px 0 4px}
+input{width:100%;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font-family:inherit}
+input:focus{border-color:var(--vm);outline:none;box-shadow:0 0 0 3px rgba(215,25,31,.12)}
+.req{color:var(--vm)}
+.row2{display:flex;gap:12px;flex-wrap:wrap}
+.row2>div{flex:1;min-width:140px}
+.btn{font-size:16px;font-weight:600;border:none;border-radius:10px;padding:13px 18px;cursor:pointer}
+.btn.red{background:var(--vm);color:#fff;width:100%;margin-top:16px}
+.btn.red:disabled{opacity:.5;cursor:not-allowed}
+.msg{margin-top:12px;font-size:14px;min-height:18px}
+.job-head{font-size:15px;font-weight:700;margin:2px 0 2px}
+table{border-collapse:collapse;width:100%;margin-top:6px}
+th,td{padding:8px 9px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px}
+th{background:#f5f8fb;color:var(--vm2);font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+td.num,th.num{text-align:right}
+.tablewrap{overflow-x:auto}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.footer{text-align:center;font-size:11px;color:var(--muted);margin-top:22px;line-height:1.5}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/roles.js"></script>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bassett">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+</head>
+<body>
+
+<div class="gate" id="gate">
+<img src="/logo.png" alt="Bassett Construction">
+<div>Bassett Construction — Add Phase Codes</div>
+<button id="signin">Sign in with Microsoft</button>
+<div id="gateMsg" style="margin-top:12px;font-size:13px;opacity:.9"></div>
+</div>
+
+<header class="app">
+<img class="logo" src="/logo.png" alt="Bassett Construction">
+<h1>Add Phase Codes</h1>
+<div class="sub">Add a phase/line to an existing job</div>
+<div id="who"></div>
+</header>
+
+<div class="wrap" id="app" style="display:none">
+
+  <div class="card">
+    <h2>1. Pick the job</h2>
+    <label>Job number</label>
+    <input list="jobsList" id="jobPick" placeholder="Start typing a job number or name" autocomplete="off">
+    <datalist id="jobsList"></datalist>
+    <div class="hint" id="jobHint">Loading job list…</div>
+  </div>
+
+  <div class="card" id="existingCard" style="display:none">
+    <h2>Current phase codes on this job</h2>
+    <div class="job-head" id="jobHead"></div>
+    <div class="tablewrap"><table id="existing"><tbody></tbody></table></div>
+  </div>
+
+  <div class="card" id="addCard" style="display:none">
+    <h2>2. Add a phase code</h2>
+    <label>Phase code <span class="req">*</span></label>
+    <input type="text" id="phase" placeholder="e.g. 22.02">
+    <label>Phase description</label>
+    <input type="text" id="phaseDesc" placeholder="e.g. Pipe fabrication">
+    <div class="row2">
+      <div>
+        <label>Line #</label>
+        <input type="text" id="line" placeholder="e.g. 10">
+      </div>
+      <div>
+        <label>Budget hours</label>
+        <input type="number" id="budget" inputmode="decimal" placeholder="e.g. 40">
+      </div>
+    </div>
+    <label>Line description</label>
+    <input type="text" id="lineDesc" placeholder="e.g. Level 2 branch piping">
+    <button class="btn red" id="addBtn">+ Add phase code to this job</button>
+    <div class="msg" id="msg"></div>
+    <div class="hint">Adds one row. The form keeps the job selected so you can add several in a row.</div>
+  </div>
+
+</div>
+
+<div class="footer">
+Bassett Construction &bull; Add Phase Codes &bull; Writes to the Job Tasks list the timecards read from. For a brand-new job's full schedule, use Job Setup.
+</div>
+
+<script>var currentTasks=[];
+/* ===== Admin access (same list as the other admin pages) ===== */
+var SUPERADMIN=VMR.owners.slice();
+
+/* ===== Config ===== */
+var SITE_ID=APP.site;
+var GRAPH="https://graph.microsoft.com/v1.0/sites/"+SITE_ID+"/lists/";
+var SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var LIST={jobTasks:APP.list("jobtasks"),jobs:APP.list("jobs")};
+var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
+
+/* ===== Auth ===== */
+var msalApp=new msal.PublicClientApplication(MSAL_CONFIG);
+var account=null, loginEmail="";
+function E(id){return document.getElementById(id);}
+function autoEmail(name){ var p=String(name||"").trim().split(/\s+/).filter(Boolean); if(!p.length) return ""; var fi=(p[0][0]||"").toLowerCase(), ln=p[p.length-1].toLowerCase().replace(/[^a-z0-9]/g,""); return (fi&&ln)?(fi+ln+"@"+APP.emailDomain):""; }
+async function isAdminUser(email){
+  if(SUPERADMIN.indexOf(email)>-1) return true;
+  try{ var token=await getToken();
+    var url=GRAPH+((APP.list("employees"))+"/items?$expand=fields($select=LoginEmail,Admin,EmployeeName)&$top=999"), out=[];
+    while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json();}); if(j.error) break; (j.value||[]).forEach(function(it){if(it.fields)out.push(it.fields);}); url=j["@odata.nextLink"]||null; }
+    return out.some(function(e){ var a=(e.Admin===true||e.Admin==="Yes"||e.Admin==="true"); if(!a) return false; var em=(e.LoginEmail||"").toLowerCase().trim()||autoEmail(e.EmployeeName); return em===email; });
+  }catch(e){ return false; }
+}
+async function afterLogin(acct){
+  account=acct; msalApp.setActiveAccount(acct);
+  loginEmail=(acct.username||"").toLowerCase();
+  E("gate").style.display="none";
+  var ok=VMR.isPM(loginEmail)||await isAdminUser(loginEmail);
+  if(!ok){
+    document.body.innerHTML='<div class="denied"><h2>Not authorized</h2><p>This page is limited to PMs and admins (set in Employee Setup). You are signed in as <b>'+esc(loginEmail)+'</b>.</p></div>';
+    return;
+  }
+  E("app").style.display="block"; E("who").textContent=loginEmail;
+  loadJobs();
+}
+async function getToken(){
+  try{var r=await msalApp.acquireTokenSilent({scopes:[SCOPE],account:account});return r.accessToken;}
+  catch(e){ msalApp.acquireTokenRedirect({scopes:[SCOPE]}); throw e; }
+}
+E("signin").onclick=function(){ msalApp.loginRedirect({scopes:[SCOPE]}); };
+msalApp.handleRedirectPromise().then(function(resp){
+  var acct=resp&&resp.account?resp.account:(msalApp.getAllAccounts()[0]||null);
+  if(acct) afterLogin(acct);
+}).catch(function(e){ E("gateMsg").textContent="Sign-in error: "+e.message; });
+
+/* ===== Graph helpers ===== */
+async function getAll(listId, select, filter){
+  var token=await getToken();
+  var url=GRAPH+listId+"/items?$expand=fields($select="+select+")&$top=999"+(filter?("&$filter="+filter):"");
+  var out=[];
+  while(url){
+    var j=await fetch(url,{headers:{Authorization:"Bearer "+token, Prefer:"HonorNonIndexedQueriesWarningMayFailRandomly"}}).then(function(r){return r.json();});
+    if(j.error) throw new Error(j.error.message);
+    (j.value||[]).forEach(function(it){ if(it.fields) out.push(it.fields); });
+    url=j["@odata.nextLink"]||null;
+  }
+  return out;
+}
+
+/* ===== Jobs ===== */
+var JOBS=[], jobByNo={};
+async function loadJobs(){
+  try{
+    /* Jobs come from two places: the Job Tasks list (every job with phase codes — what timecards use)
+       and the Jobs list (Title = job number; newer jobs from Job Setup have no JobNo/JobName columns filled). */
+    var tasks=await getAll(LIST.jobTasks,"JobNo,JobName");
+    var jl=[]; try{ jl=await getAll(LIST.jobs,"Title,JobNo,JobName,Active,Archive"); }catch(e){}
+    var map={}, arch={};
+    jl.forEach(function(j){ var no=String(j.JobNo||j.Title||"").trim(); if(!no) return;
+      if((j.Active||"Yes")==="No"||j.Archive===true||j.Archive==="Yes"){ arch[no]=1; return; }
+      map[no]=map[no]||{JobNo:no,JobName:String(j.JobName||"").trim()}; });
+    tasks.forEach(function(t){ var no=String(t.JobNo||"").trim(); if(!no||arch[no]) return; var nm=String(t.JobName||"").trim();
+      if(!map[no]) map[no]={JobNo:no,JobName:nm}; else if(!map[no].JobName&&nm) map[no].JobName=nm; });
+    JOBS=Object.keys(map).map(function(k){return map[k];});
+    JOBS.sort(function(a,b){return String(a.JobName||a.JobNo).toLowerCase().localeCompare(String(b.JobName||b.JobNo).toLowerCase())||String(a.JobNo).localeCompare(String(b.JobNo));});
+    var dl=E("jobsList"); var h="";
+    JOBS.forEach(function(j){ jobByNo[j.JobNo]=j; h+='<option value="'+esc(j.JobNo)+' '+esc(j.JobName||"")+'">'; });
+    dl.innerHTML=h;
+    E("jobHint").textContent=JOBS.length+" active jobs. Pick one to see its phase codes.";
+  }catch(e){ E("jobHint").textContent="Could not load jobs: "+(e.message||e); }
+}
+function resolveJob(txt){
+  txt=(txt||"").trim(); if(!txt) return null;
+  var no=txt.split(" ")[0];               /* datalist value is "JobNo JobName" */
+  if(jobByNo[no]) return jobByNo[no];
+  /* fallback: exact JobNo typed, or contains match */
+  var hit=JOBS.filter(function(j){return String(j.JobNo)===no;})[0];
+  if(hit) return hit;
+  return JOBS.filter(function(j){return (j.JobNo+" "+(j.JobName||"")).toLowerCase().indexOf(txt.toLowerCase())===0;})[0]||null;
+}
+
+var currentJob=null;
+E("jobPick").onchange=function(){ pickJob(); };
+E("jobPick").onblur=function(){ pickJob(); };
+function pickJob(){
+  var j=resolveJob(E("jobPick").value);
+  if(!j){ E("existingCard").style.display="none"; E("addCard").style.display="none"; currentJob=null; return; }
+  if(currentJob&&currentJob.JobNo===j.JobNo) return;   /* same job (e.g. blur after change) — don't redraw under a click */
+  currentJob=j;
+  E("jobHead").textContent=j.JobNo+" — "+(j.JobName||"");
+  E("addCard").style.display="block";
+  loadExisting(j.JobNo);
+}
+
+async function loadExisting(jobNo){
+  E("existingCard").style.display="block";
+  E("existing").querySelector("tbody").innerHTML='<tr><td>Loading…</td></tr>';
+  try{
+    var token=await getToken(), url=GRAPH+LIST.jobTasks+"/items?$expand=fields($select=JobNo,PhaseCode,PhaseDesc,LineNum,LineDesc,BudgetHours,Active)&$top=999&$filter=fields/JobNo eq '"+jobNo.replace(/'/g,"''")+"'", items=[];
+    while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+token, Prefer:"HonorNonIndexedQueriesWarningMayFailRandomly"}}).then(function(r){return r.json();});
+      if(j.error) throw new Error(j.error.message);
+      (j.value||[]).forEach(function(it){ if(it.fields){ it.fields._id=it.id; items.push(it.fields); } }); url=j["@odata.nextLink"]||null; }
+    items=items.filter(function(t){return t.JobNo===jobNo;});
+    items.sort(function(a,b){ var ia=(a.Active||"Yes")==="No", ib=(b.Active||"Yes")==="No"; if(ia!==ib) return ia?1:-1; return String(a.PhaseCode).localeCompare(String(b.PhaseCode),undefined,{numeric:true})||String(a.LineNum||"").localeCompare(String(b.LineNum||""),undefined,{numeric:true});});
+    currentTasks=items.filter(function(t){return (t.Active||"Yes")!=="No";});
+    var h='<thead><tr><th>Phase</th><th>Phase Desc</th><th>Line#</th><th>Line Desc</th><th class="num">Budget</th><th></th></tr></thead><tbody>';
+    if(!items.length){ h+='<tr><td colspan="6" style="color:#9aa6b3">No phase codes on this job yet.</td></tr>'; }
+    items.forEach(function(t){
+      var off=(t.Active||"Yes")==="No", lbl=t.PhaseCode+(t.LineNum?(" / line "+t.LineNum):"")+(t.LineDesc?(" ("+t.LineDesc+")"):"");
+      h+='<tr'+(off?' style="background:#f6f7f9;color:#8a94a3"':'')+'><td>'+(off?'&#128274; ':'')+esc(t.PhaseCode)+(off?' <span style="font-size:11px;font-weight:700;color:#b8462b">LOCKED</span>':'')+'</td><td>'+esc(t.PhaseDesc||"")+'</td><td>'+esc(t.LineNum||"")+'</td><td>'+esc(t.LineDesc||"")+'</td><td class="num">'+esc(t.BudgetHours||"")+'</td>'+
+        '<td style="text-align:right;white-space:nowrap"><button class="pcbtn" data-id="'+esc(t._id)+'" data-on="'+(off?"Yes":"No")+'" data-lbl="'+esc(lbl)+'" style="border:1px solid '+(off?"#15803d":"#a16207")+';color:'+(off?"#15803d":"#a16207")+';background:#fff;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer">'+(off?"&#128275; Unlock":"&#128274; Lock")+'</button> '+
+        '<button class="pcdel" data-id="'+esc(t._id)+'" data-lbl="'+esc(lbl)+'" title="Delete this phase code" style="border:1px solid #d1d5db;color:#b8462b;background:#fff;border-radius:6px;padding:3px 8px;font-size:12px;cursor:pointer">&#128465; Delete</button></td></tr>';
+    });
+    h+='</tbody>';
+    E("existing").innerHTML=h;
+    Array.prototype.forEach.call(E("existing").querySelectorAll(".pcbtn"),function(b){ b.onclick=function(){ setPhaseActive(b); }; });
+    Array.prototype.forEach.call(E("existing").querySelectorAll(".pcdel"),function(b){ b.onclick=function(){ deletePhase(b); }; });
+  }catch(e){ E("existing").querySelector("tbody").innerHTML='<tr><td>Could not load: '+esc(e.message||e)+'</td></tr>'; }
+}
+
+/* ===== Lock / unlock a phase code: sets Active = No / Yes on the Job Tasks row.
+   Locked codes drop off the timecard picker so no one can charge time to them; budget and hours already logged stay. ===== */
+async function setPhaseActive(b){
+  var on=b.getAttribute("data-on"), lbl=b.getAttribute("data-lbl");
+  if(on==="No" && !confirm("Lock phase "+lbl+" on "+currentJob.JobNo+"?\n\nThe crew won't be able to pick it on timecards until you unlock it. Budget and hours already logged stay.")) return;
+  b.disabled=true; b.textContent="…";
+  try{
+    var token=await getToken();
+    var resp=await fetch(GRAPH+LIST.jobTasks+"/items/"+b.getAttribute("data-id")+"/fields",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({Active:on})});
+    if(!resp.ok){ var t=await resp.text(); throw new Error("HTTP "+resp.status+" "+t.slice(0,160)); }
+    E("msg").style.color="#15803d"; E("msg").textContent=(on==="No"?"Locked ":"Unlocked ")+lbl+".";
+  }catch(e){ E("msg").style.color="#b8462b"; E("msg").textContent="Could not update: "+(e.message||e); }
+  loadExisting(currentJob.JobNo);
+}
+
+/* ===== Delete a phase code for good (wrong entry / typo). Use Lock for finished or not-yet-open areas. ===== */
+async function deletePhase(b){
+  var lbl=b.getAttribute("data-lbl");
+  if(!confirm("DELETE phase "+lbl+" from "+currentJob.JobNo+"?\n\nThis removes the row and its budget hours from the Job Tasks list. Hours already on timecards are not changed.\n\nIf the area is just finished or not open yet, use Lock instead.")) return;
+  b.disabled=true; b.textContent="…";
+  try{
+    var token=await getToken();
+    var resp=await fetch(GRAPH+LIST.jobTasks+"/items/"+b.getAttribute("data-id"),{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+    if(!resp.ok&&resp.status!==204){ var t=await resp.text(); throw new Error("HTTP "+resp.status+" "+t.slice(0,160)); }
+    E("msg").style.color="#15803d"; E("msg").textContent="Deleted "+lbl+".";
+  }catch(e){ E("msg").style.color="#b8462b"; E("msg").textContent="Could not delete: "+(e.message||e); }
+  loadExisting(currentJob.JobNo);
+}
+
+/* ===== Add a phase code ===== */
+E("addBtn").onclick=async function(){
+  var btn=this, msg=E("msg");
+  if(!currentJob){ msg.style.color="#b8462b"; msg.textContent="Pick a job first."; return; }
+  var phase=(E("phase").value||"").trim();
+  var pdesc=(E("phaseDesc").value||"").trim();
+  var line=(E("line").value||"").trim();
+  var ldesc=(E("lineDesc").value||"").trim();
+  var budget=parseFloat(E("budget").value)||0;
+  if(!phase){ msg.style.color="#b8462b"; msg.textContent="Phase code is required."; return; }
+  /* duplicate guard */
+  var dup=currentTasks.some(function(t){return String(t.PhaseCode)===phase && String(t.LineNum||"")===line;});
+  if(dup && !confirm("Phase "+phase+(line?(" line "+line):"")+" already exists on this job. Add it again anyway?")) return;
+
+  btn.disabled=true; msg.style.color=""; msg.textContent="Adding…";
+  try{
+    var token=await getToken();
+    var body={fields:{
+      Title:currentJob.JobNo+" "+phase+(line?(" "+line):""),
+      JobNo:currentJob.JobNo, JobName:currentJob.JobName||"",
+      PhaseCode:phase, PhaseDesc:pdesc, LineNum:line, LineDesc:ldesc,
+      BudgetHours:budget, Active:"Yes"
+    }};
+    var resp=await fetch(GRAPH+LIST.jobTasks+"/items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!resp.ok){ var t=await resp.text(); throw new Error("HTTP "+resp.status+" "+t.slice(0,180)); }
+    msg.style.color="#15803d"; msg.textContent="Added "+phase+(line?(" / line "+line):"")+" to "+currentJob.JobNo+".";
+    E("phase").value=""; E("phaseDesc").value=""; E("line").value=""; E("lineDesc").value=""; E("budget").value="";
+    E("phase").focus();
+    loadExisting(currentJob.JobNo);
+  }catch(e){
+    msg.style.color="#b8462b"; msg.textContent="Could not add: "+(e.message||e);
+  }
+  btn.disabled=false;
+};
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+</script>
+<script>
+/* ===== Job lists show NAME first, A–Z (e.g. "Epic Phase II · A26103") =====
+   Works on any <select> or <datalist> whose options are jobs. Values the page saves are unchanged:
+   a picked datalist entry is turned back into "A26103 Epic Phase II" before the page reads it. */
+(function(){
+  var NO="[A-Z]?\\d{2}[A-Z]?-?\\d{3,}";
+  var FWD=new RegExp("^("+NO+")(?:\\s*·\\s*|\\s+)(.+)$"), REV=new RegExp("^(.+?)\\s+·\\s+("+NO+")$");
+  function fl(t){ var m=FWD.exec(String(t||"").trim()); return m?{no:m[1],name:m[2].trim()}:null; }
+  function cmp(a,b){ return a.k.localeCompare(b.k,undefined,{sensitivity:"base",numeric:true}); }
+  function doSelect(sel){
+    var opts=Array.prototype.slice.call(sel.options), real=opts.filter(function(o){return o.value!=="";});
+    var jobs=real.filter(function(o){ return o.getAttribute("data-vmflip")||fl(o.textContent); });
+    if(jobs.length<2||jobs.length<real.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmflip");})) return;
+    var v=sel.value;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmflip")) return; if(!o.hasAttribute("value")) o.setAttribute("value",o.textContent); var f=fl(o.textContent); o.textContent=f.name+" · "+f.no; o.setAttribute("data-vmflip","1"); });
+    var items=jobs.map(function(o){return {o:o,k:o.textContent.toLowerCase()};}).sort(cmp);
+    items.forEach(function(it){ sel.appendChild(it.o); });
+    opts.filter(function(o){return jobs.indexOf(o)<0&&o.value!=="";}).forEach(function(o){ sel.appendChild(o); });
+    sel.value=v;
+  }
+  function doList(dl){
+    var opts=Array.prototype.slice.call(dl.options), jobs=opts.filter(function(o){ return o.getAttribute("data-vmorig")||fl(o.value); });
+    if(jobs.length<2||jobs.length<opts.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmorig");})) return;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmorig")) return; var f=fl(o.value); o.setAttribute("data-vmorig",o.value); o.value=f.name+" · "+f.no; });
+    jobs.map(function(o){return {o:o,k:o.value.toLowerCase()};}).sort(cmp).forEach(function(it){ dl.appendChild(it.o); });
+  }
+  var busy=false;
+  function scan(){ if(busy) return; busy=true; try{ document.querySelectorAll("select").forEach(doSelect); document.querySelectorAll("datalist").forEach(doList); }catch(e){} busy=false; }
+  function back(e){ var t=e.target; if(!t||t.tagName!=="INPUT"||!t.getAttribute("list")) return; var m=REV.exec(String(t.value||"").trim()); if(m) t.value=m[2]+" "+m[1]; }
+  document.addEventListener("input",back,true); document.addEventListener("change",back,true); document.addEventListener("focusout",back,true);
+  var tmr=null; new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(scan,30); }).observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState!=="loading") scan(); else document.addEventListener("DOMContentLoaded",scan);
+  window.vmJobScan=scan;
+})();
+</script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>

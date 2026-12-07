@@ -22,7 +22,7 @@ window.APP = {
   svc: [],
 
   /* Portal menu: Vision-built tools that ship with Bassett */
-  tools: ["timecard", "mysubs", "curjobs", "jobsetup"],
+  tools: ["timecard", "mysubs", "curjobs", "jobsetup", "tcadmin", "phasecodes"],
 
   /* CM/GC tools (gc.html). gc.html also checks each person's role itself. */
   extraTools: {
@@ -45,11 +45,11 @@ window.APP = {
     ["Field", ["timecard", "gcdaily", "punch", "schedule", "gate", "mysubs"]],
     ["Project", ["rfis", "submittals", "changes", "meetings", "curjobs"]],
     ["Management", ["dashboard", "compliance"]],
-    ["Office setup", ["employees", "subs", "fleet", "webjobs", "jobsetup"]]
+    ["Office setup", ["employees", "tcadmin", "jobsetup", "phasecodes", "subs", "fleet", "webjobs"]]
   ],
   myday: {
     owner:   { t: "Owner",   k: ["dashboard", "compliance", "changes", "rfis", "schedule", "subs"] },
-    office:  { t: "Office",  k: ["employees", "subs", "fleet", "compliance", "webjobs", "timecard"] },
+    office:  { t: "Office",  k: ["tcadmin", "employees", "subs", "fleet", "compliance", "timecard"] },
     pm:      { t: "PM",      k: ["schedule", "rfis", "submittals", "changes", "meetings", "punch"] },
     foreman: { t: "Super",   k: ["gcdaily", "timecard", "gate", "punch", "schedule", "rfis"] }
   },
@@ -67,7 +67,7 @@ window.APP = {
     drafts: "Form Drafts",
     gcdaily: "GC Daily Reports", punch: "Punch Items", schedule: "Schedule Activities", rfis: "RFIs",
     submittals: "Submittals", changes: "Change Events", meetings: "OAC Meetings", gate: "Gate Log",
-    subs: "Subcontractors", fleet: "Fleet", feedback: "Portal Feedback"
+    subs: "Subcontractors", fleet: "Fleet", feedback: "Portal Feedback", absence: "Absence Requests", payrollsheet: "Payroll Sheet"
   }
 };
 APP.emailRe = new RegExp("@" + APP.emailDomain.replace(/\./g, "\\.") + "$", "i");

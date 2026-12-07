@@ -2,7 +2,7 @@
    Pages: network first (always the latest when there's signal), saved copy when offline.
    Code libraries: saved copy first. Microsoft sign-in and SharePoint data are NEVER cached. */
 const CACHE = "bassett-v1";
-const PRECACHE = ["/", "/config.js", "/feedback.js", "/roles.js", "/report.js", "/draft.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/offline.html", "/employees.html", "/index.html", "/jobsetup.html", "/mysubmissions.html", "/portal.html", "/timecard.html", "/jobs.html"];
+const PRECACHE = ["/", "/config.js", "/feedback.js", "/roles.js", "/report.js", "/draft.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/offline.html", "/employees.html", "/index.html", "/jobsetup.html", "/mysubmissions.html", "/phasecodes.html", "/portal.html", "/tcadmin.html", "/timecard.html", "/jobs.html", "/payroll.html"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, {cache: "reload"})).catch(() => null)))).then(() => self.skipWaiting()));
 });

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bassett Construction — Timecard Admin</title>
+<style>
+:root{--vm:#d7191f;--vm2:#8f0f14;--gold:#c8932a;--bg:#f4f5f7;--card:#fff;--line:#e5e7eb;--text:#1f2937;--muted:#6b7280;--good:#15803d;--shadow:0 1px 3px rgba(0,0,0,.06);--wknd:#f1f3f5;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.wrap{max-width:1300px;margin:0 auto;padding:0 12px 70px}
+header.app{background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+header.app img.logo{height:46px;background:#fff;border-radius:10px;padding:5px 9px;box-shadow:0 2px 8px rgba(0,0,0,.25);margin-bottom:8px}
+header.app h1{margin:0;font-size:19px;font-weight:700}
+header.app .sub{font-size:12px;opacity:.9;margin-top:2px}
+#who{font-size:12px;opacity:.95;margin-top:6px}
+.gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--vm),var(--vm2));color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;text-align:center;padding:20px}
+.gate img{height:72px;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.gate button{margin-top:16px;font-size:16px;font-weight:600;border:none;border-radius:10px;padding:12px 22px;background:#fff;color:var(--vm2);cursor:pointer}
+.denied{max-width:420px;margin:60px auto;text-align:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px 24px;box-shadow:var(--shadow)}
+.denied h2{color:var(--vm2);margin:0 0 8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 6px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+.btn{font-size:14px;font-weight:600;border:none;border-radius:9px;padding:9px 14px;cursor:pointer}
+.btn.red{background:var(--vm);color:#fff}
+.btn.gold{background:var(--gold);color:var(--vm2)}
+.btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--text)}
+.wklabel{font-size:15px;font-weight:700;color:var(--vm2);min-width:190px;text-align:center}
+.filter{flex:1;min-width:160px;font-size:15px;border:1.5px solid var(--line);border-radius:9px;padding:9px 11px;font-family:inherit}
+.filter:focus{border-color:var(--vm);outline:none}
+#rfrom,#rto{font-size:13px;border:1.5px solid var(--line);border-radius:8px;padding:7px}
+.rangebox{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.note{font-size:12px;color:var(--muted);margin:6px 2px 0}
+.gridwrap{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow-x:auto;margin-top:12px}
+table.grid{border-collapse:collapse;width:100%;min-width:900px;font-size:13.5px}
+table.grid th,table.grid td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+table.grid th{background:#f5f8fb;color:var(--vm2);font-size:11px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0}
+table.grid th .dow{display:block;font-weight:400;color:#9aa6b3}
+th.name,td.name{text-align:left;position:sticky;left:0;background:#fff;font-weight:600;min-width:170px;cursor:pointer}
+th.name{background:#f5f8fb}
+td.name:hover{color:var(--vm)}
+td.name .caret{color:#9aa6b3;font-weight:400;margin-right:4px;font-size:11px}
+td.tot,th.tot{font-weight:700;color:var(--vm2);background:#fbfbe9}
+td.wknd,th.wknd{background:var(--wknd)}
+td.hrs{font-variant-numeric:tabular-nums}
+td.z{color:#c9ced6}
+td.offcell{background:#fce8e6;color:#b91c1c;font-weight:700;font-size:12px}
+tr.emprow:hover td{background:#fcfcfd}
+tr.emprow.open td.name{color:var(--vm)}
+.detail{background:#faf9f9;padding:10px 14px}
+.detail h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted)}
+table.ent{border-collapse:collapse;width:100%;font-size:13px}
+table.ent th,table.ent td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+table.ent th{color:var(--vm2);font-size:10.5px;text-transform:uppercase;letter-spacing:.3px}
+.ebtn{font-size:12px;font-weight:600;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--vm2);cursor:pointer;margin-left:3px}
+.ebtn.danger{color:#b91c1c;border-color:#f3c0c0}
+.efgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px;margin:4px 0}
+.efgrid label{display:flex;flex-direction:column;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);gap:4px}
+.efgrid input,.efgrid select{font-size:14px;font-family:inherit;padding:7px;border:1.5px solid var(--line);border-radius:7px;font-weight:400;text-transform:none;color:var(--text)}
+.loading,.empty{padding:28px;text-align:center;color:var(--muted)}
+.msg{margin-top:10px;font-size:13px;min-height:16px}
+.footer{text-align:center;font-size:11px;color:var(--muted);margin-top:20px;line-height:1.5}
+.otb{display:inline-block;background:#fef3c7;color:#b45309;font-size:11px;font-weight:800;border-radius:9px;padding:1px 7px;margin-left:4px;white-space:nowrap}
+.otsm{display:block;font-size:10.5px;font-weight:800;color:#b45309;line-height:1.1}
+td.hasot{background:#fffbeb}
+.otcard{background:#fff;border:1px solid var(--line,#e5e7eb);border-left:5px solid #f59e0b;border-radius:12px;padding:12px 14px;margin-top:14px}
+.otcard h3{margin:0 0 8px;font-size:14px;color:#8f0f14;text-transform:uppercase;letter-spacing:.03em}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/roles.js"></script>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bassett">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+</head>
+<body>
+
+<div class="gate" id="gate">
+<img src="/logo.png" alt="Bassett Construction">
+<div>Bassett Construction — Timecard Admin</div>
+<button id="signin">Sign in with Microsoft</button>
+<div id="gateMsg" style="margin-top:12px;font-size:13px;opacity:.9"></div>
+</div>
+
+<header class="app">
+<img class="logo" src="/logo.png" alt="Bassett Construction">
+<h1>Timecard Admin</h1>
+<div class="sub">Weekly grid &bull; click a name to edit &bull; export for Viewpoint</div>
+<div id="who"></div>
+</header>
+
+<div class="wrap" id="app" style="display:none">
+  <div class="controls">
+    <button class="btn ghost" id="prev">&larr; Prev</button>
+    <div class="wklabel" id="wkLabel"></div>
+    <button class="btn ghost" id="next">Next &rarr;</button>
+    <button class="btn red" id="thisWk">This pay week</button>
+    <span class="rangebox">From <input type="date" id="rfrom"> To <input type="date" id="rto"> <button class="btn ghost" id="apply">Apply range</button></span>
+    <input type="text" id="filter" class="filter" placeholder="Find an employee…">
+    <button class="btn gold" id="csvBtn">&#11015; Download CSV (Viewpoint)</button>
+    <a class="btn red" href="/payroll.html" style="text-decoration:none">&#128203; Payroll sheet</a>
+  </div>
+  <div class="note">Pay week runs Wednesday–Tuesday. Click any employee's name to open their entries and edit (date, employee, job, phase/line, hours, pay type) or delete. Jobs &amp; phase codes come from your lists — if one's missing, add it in Job Setup / Add Phase Codes first.</div>
+  <div class="gridwrap" id="grid"><div class="loading">Loading…</div></div>
+  <div id="otJobs"></div>
+  <div class="msg" id="msg"></div>
+  <div id="tcOverdue" style="display:none"></div>
+  <div id="linePick" style="display:none"></div>
+</div>
+
+<div class="footer">Bassett Construction &bull; Timecard Admin &bull; Admin only. Edits write to the live SharePoint list. Fixing a week after the CSV was pulled means re-pulling or adjusting in Viewpoint.</div>
+
+<script>
+/* ===== Access ===== */
+/* access = Admin toggle in Employee Setup (see vmIsAdmin) */
+
+/* ===== Config ===== */
+var SITE_ID=APP.site;
+var GRAPH="https://graph.microsoft.com/v1.0/sites/"+SITE_ID+"/lists/";
+var SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var TC=APP.list("timecards");
+var JOBTASKS=APP.list("jobtasks");
+var EMPL=APP.list("employees");
+var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
+var PAYTYPES=["Regular","Sick","Vacation","Holiday"];
+var DOW=["Wed","Thu","Fri","Sat","Sun","Mon","Tue"];
+
+/* ===== Auth ===== */
+var msalApp=new msal.PublicClientApplication(MSAL_CONFIG);
+var account=null, loginEmail="";
+function E(id){return document.getElementById(id);}
+async function afterLogin(acct){
+  account=acct; msalApp.setActiveAccount(acct); loginEmail=(acct.username||"").toLowerCase();
+  E("gate").style.display="none";
+  if(!(await vmIsAdmin(loginEmail))){ vmDenied(loginEmail,"Timecard Admin"); return; }  /* was a fixed 5-person list; now the Admin toggle */
+  E("app").style.display="block"; E("who").textContent=loginEmail;
+  weekStart=payWeek(new Date()).start;
+  loadRef(); loadWeek();
+}
+async function getToken(){ try{var r=await msalApp.acquireTokenSilent({scopes:[SCOPE],account:account});return r.accessToken;}catch(e){msalApp.acquireTokenRedirect({scopes:[SCOPE]});throw e;} }
+
+/* ===== Admin gate: owners or the Admin flag in Employee Setup ===== */
+var VM_SUPER=VMR.owners.slice();
+function vmAutoEmail(n){var p=String(n||"").trim().split(/\s+/).filter(Boolean);if(!p.length)return "";var fi=(p[0][0]||"").toLowerCase(),ln=p[p.length-1].toLowerCase().replace(/[^a-z0-9]/g,"");return (fi&&ln)?(fi+ln+"@"+APP.emailDomain):"";}
+async function vmIsAdmin(email){
+  email=String(email||"").toLowerCase().trim(); if(VM_SUPER.indexOf(email)>-1) return true;
+  try{ var token=await getToken(), url=("https://graph.microsoft.com/v1.0/sites/"+(APP.site)+("/lists/"+(APP.list("employees"))+"/items?$expand=fields($select=EmployeeName,LoginEmail,Admin,Active)&$top=999")), ok=false;
+    while(url&&!ok){ var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json();}); if(j.error) break;
+      (j.value||[]).forEach(function(it){ var f=it.fields||{}; if((f.Active||"Yes")==="No") return; var a=(f.Admin===true||f.Admin==="Yes"||f.Admin==="true"); var e=(f.LoginEmail||"").toLowerCase().trim()||vmAutoEmail(f.EmployeeName); if(a&&e===email) ok=true; });
+      url=j["@odata.nextLink"]||null; }
+    return ok; }catch(e){ return false; }
+}
+function vmDenied(email,what){ document.body.innerHTML='<div style="max-width:440px;margin:60px auto;text-align:center;font-family:-apple-system,Segoe UI,sans-serif;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:30px"><h2 style="color:#8f0f14">Not authorized</h2><p>'+what+' is limited to admins (set in Employee Setup). Signed in as <b>'+String(email).replace(/</g,"&lt;")+'</b>.</p></div>'; }
+E("signin").onclick=function(){ msalApp.loginRedirect({scopes:[SCOPE]}); };
+msalApp.handleRedirectPromise().then(function(resp){ var a=resp&&resp.account?resp.account:(msalApp.getAllAccounts()[0]||null); if(a) afterLogin(a); }).catch(function(e){ E("gateMsg").textContent="Sign-in error: "+e.message; });
+
+/* ===== Dates ===== */
+function pad(n){return (n<10?"0":"")+n;}
+function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function parseISO(s){var p=String(s).slice(0,10).split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
+function payWeek(d){var x=new Date(d);var diff=(x.getDay()-3+7)%7;var start=addDays(x,-diff);start.setHours(0,0,0,0);return {start:start,end:addDays(start,6)};}
+function dkey(v){return String(v||"").slice(0,10);}
+function shortD(v){var p=String(v).slice(0,10).split("-");return p.length===3?(+p[1]+"/"+ +p[2]):v;}
+function fmtHM(h){ if(!h) return ""; var hh=Math.floor(h), mm=Math.round((h-hh)*60); if(mm===60){hh++;mm=0;} return hh+"h"+(mm?(" "+mm+"m"):""); }
+function lastName(n){ var p=String(n||"").trim().split(/\s+/); return (p[p.length-1]||"").toLowerCase(); }
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+/* ===== Reference data (dropdowns) ===== */
+var JOBS=[], EMPLIST=[], TASKS_BY_JOB={}, JOBFINISH={}, JOBSLIST=APP.list("jobs");
+async function pull(listId,select){ var token=await getToken(); var url=GRAPH+listId+"/items?$expand=fields($select="+select+")&$top=2000", out=[]; while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json();}); if(j.error)throw new Error(j.error.message); (j.value||[]).forEach(function(it){if(it.fields){it.fields.__id=it.id;out.push(it.fields);}}); url=j["@odata.nextLink"]||null; } return out; }
+async function loadRef(){
+  try{
+    var tasks=await pull(JOBTASKS,"JobNo,JobName,PhaseCode,PhaseDesc,LineNum,Active");
+    var seen={}; JOBS=[]; TASKS_BY_JOB={};
+    tasks.forEach(function(t){ if((t.Active||"Yes")==="No") return; var jn=(t.JobNo||"").trim(); if(!jn) return; if(!seen[jn]){ seen[jn]=1; JOBS.push({no:jn,name:(t.JobName||"").trim()}); } (TASKS_BY_JOB[jn]=TASKS_BY_JOB[jn]||[]).push({phase:(t.PhaseCode||""),line:(t.LineNum||""),pdesc:(t.PhaseDesc||"")}); });
+    JOBS.sort(function(a,b){return String(a.name||"").toLowerCase().localeCompare(String(b.name||"").toLowerCase())||String(a.no).localeCompare(String(b.no));});
+    var emps=await pull(EMPL,"EmployeeNumber,EmployeeName,Active");
+    EMPLIST=emps.filter(function(e){return (e.Active||"Yes")!=="No";}).map(function(e){return {num:e.EmployeeNumber,name:e.EmployeeName};});
+    var jl=await pull(JOBSLIST,"Title,FinishDate,Archive"); JOBFINISH={}; jl.forEach(function(j){ var t=(j.Title||"").trim(); var a=(j.Archive===true||j.Archive==="Yes"||j.Archive==="true"); JOBFINISH[t]={fin:dkey(j.FinishDate),arch:a}; });
+  }catch(e){ /* dropdowns/rows may be limited if this fails */ }
+}
+
+/* ===== Load the pay week's entries ===== */
+var weekStart=payWeek(new Date()).start;
+var RS=payWeek(new Date()).start, RE=addDays(RS,6);
+var WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+var ENTRIES=[];
+async function loadWeek(){
+  E("grid").innerHTML='<div class="loading">Loading…</div>';
+  var ws=iso(RS), we=iso(RE);
+  E("wkLabel").innerHTML=shortD(ws)+" &ndash; "+shortD(we);
+  E("rfrom").value=ws; E("rto").value=we;
+  try{
+    var token=await getToken();
+    if(OT_COL===null){ try{ var cj=await fetch(GRAPH+TC+"/columns?$select=name,boolean,readOnly",{headers:{Authorization:"Bearer "+token}}).then(function(r){return r.json();}); OT_COL=(cj.value||[]).filter(function(x){return x.name==="Overtime"&&!x.readOnly;})[0]||false; }catch(e){ OT_COL=false; } }
+    var base=GRAPH+TC+"/items?$expand=fields($select=WorkDate,WorkDateText,EmployeeNumber,EmployeeName,PayType,JobNo,JobName,PhaseCode,LineNum,Hours,Foreman,ForemanEmail"+(OT_COL?",Overtime":"")+")&$top=2000";
+    var out=[];
+    async function page(url,hdr){ while(url){ var j=await fetch(url,{headers:hdr}).then(function(r){return r.json();}); if(j.error)throw new Error(j.error.message); (j.value||[]).forEach(function(it){if(it.fields){it.fields.__id=it.id;out.push(it.fields);}}); url=j["@odata.nextLink"]||null; } }
+    try{ await page(base+"&$filter=fields/WorkDate ge '"+ws+"T00:00:00Z' and fields/WorkDate le '"+we+"T23:59:59Z'",{Authorization:"Bearer "+token,Prefer:"HonorNonIndexedQueriesWarningMayFailRandomly"}); }
+    catch(e){ out.length=0; await page(base,{Authorization:"Bearer "+token}); out=out.filter(function(r){var d=dkey(r.WorkDate);return d>=ws&&d<=we;}); }
+    ENTRIES=out; renderView(); renderOverdue(); renderOtByJob();
+  }catch(e){ E("grid").innerHTML='<div class="empty">Could not load: '+esc(e.message||e)+'</div>'; }
+}
+
+/* ===== Overtime (flag on Regular entries; CSV still exports the hours — Vista calculates OT pay) ===== */
+var OT_COL=null;
+function isOT(e){ var v=e&&e.Overtime; return (e.PayType||"Regular")==="Regular" && (v===true||v==="Yes"||v==="true"||v==="1"); }
+function otBadge(h){ return h?' <span class="otb">'+fmtHM(h)+' OT</span>':''; }
+function renderOtByJob(){
+  var box=E("otJobs"); if(!box) return;
+  if(!OT_COL){ box.innerHTML='<div class="note">To track overtime, add a column named <b>Overtime</b> (Yes/No) to the Timecard Entries list in SharePoint.</div>'; return; }
+  var by={}, tot=0;
+  ENTRIES.forEach(function(e){ if(!isOT(e)) return; var h=parseFloat(e.Hours)||0; if(!h) return; var k=(e.JobNo||"—"); var o=by[k]=by[k]||{job:k,name:e.JobName||"",hrs:0,people:{}}; o.hrs+=h; o.people[e.EmployeeName||("#"+e.EmployeeNumber)]=(o.people[e.EmployeeName||("#"+e.EmployeeNumber)]||0)+h; tot+=h; });
+  var keys=Object.keys(by).sort(function(a,b){return by[b].hrs-by[a].hrs;});
+  if(!keys.length){ box.innerHTML='<div class="otcard"><h3>Overtime by job</h3><div class="note" style="margin:0">No overtime entered for '+esc(shortD(iso(RS)))+' – '+esc(shortD(iso(RE)))+'.</div></div>'; return; }
+  box.innerHTML='<div class="otcard"><h3>Overtime by job <span class="otb">'+fmtHM(tot)+' total</span></h3><table class="ent"><thead><tr><th>Job</th><th>Name</th><th>OT hrs</th><th>Who</th></tr></thead><tbody>'+
+    keys.map(function(k){ var o=by[k]; return '<tr><td><b>'+esc(o.job)+'</b></td><td>'+esc(o.name)+'</td><td><b style="color:#b45309">'+fmtHM(o.hrs)+'</b></td><td style="color:var(--muted)">'+Object.keys(o.people).map(function(p){return esc(p)+" "+fmtHM(o.people[p]);}).join(", ")+'</td></tr>'; }).join("")+'</tbody></table></div>';
+}
+
+/* ===== Grid ===== */
+function renderOverdue(){
+  var el=E("tcOverdue"); if(!el) return;
+  var today=iso(new Date()), seen={}, over=[];
+  ENTRIES.forEach(function(e){ var jn=(e.JobNo||"").trim(); if(!jn||seen[jn])return; var jf=JOBFINISH[jn]; if(jf && !jf.arch && jf.fin && jf.fin<today){ seen[jn]=1; over.push({jn:jn,fin:jf.fin}); } });
+  if(!over.length){ el.style.display="none"; return; }
+  over.sort(function(a,b){return a.fin.localeCompare(b.fin);});
+  el.style.display="block";
+  el.innerHTML='<div style="background:#fde2e2;color:#b91c1c;border-radius:10px;padding:10px 14px;margin-top:10px;font-size:13.5px"><b>\u26a0 Time logged in this range to '+over.length+' job'+(over.length===1?"":"s")+' past finish date:</b> '+over.map(function(o){return esc(o.jn)+" (due "+shortD(o.fin)+")";}).join(", ")+'. If done, archive it in Job Setup.</div>';
+}
+var openEmp=null;
+function daysInRange(){ var out=[], d=new Date(RS); while(d<=RE){ out.push(iso(d)); d=addDays(d,1); } return out; }
+function spanDays(){ return Math.round((parseISO(iso(RE))-parseISO(iso(RS)))/86400000)+1; }
+function isWknd(isoD){ var g=parseISO(isoD).getDay(); return g===0||g===6; }
+function caret(has,open){ return has?('<span class="caret">'+(open?"\u25be":"\u25b8")+'</span>'):'<span class="caret" style="visibility:hidden">\u25b8</span>'; }
+function rosterList(byEmp,nameByNum){
+  var roster=EMPLIST.slice(), known={}; roster.forEach(function(e){known[String(e.num)]=1;});
+  Object.keys(byEmp).forEach(function(num){ if(!known[num]) roster.push({num:num,name:nameByNum[num]||("#"+num)}); });
+  var q=(E("filter").value||"").toLowerCase().trim();
+  roster=roster.filter(function(e){ return !q||((e.name||"")+" "+e.num).toLowerCase().indexOf(q)>-1; });
+  roster.sort(function(a,b){ return lastName(a.name).localeCompare(lastName(b.name))||String(a.name).localeCompare(String(b.name)); });
+  return roster;
+}
+function wireRows(){ E("grid").querySelectorAll("td.name").forEach(function(td){ var tr=td.closest("tr"); if(!tr.classList.contains("emprow")) return; td.onclick=function(){ var num=tr.getAttribute("data-num"); openEmp=(openEmp===num)?null:num; renderView(); }; }); }
+
+function renderView(){ if(spanDays()<=14) renderGrid(); else renderSummary(); }
+
+function foremenFor(entries){ var s={}, out=[]; (entries||[]).forEach(function(e){ var f=(e.Foreman||"").trim(); if(f&&!s[f]){s[f]=1;out.push(f);} }); return out.length?out.join(", "):"—"; }
+function renderGrid(){
+  var days=daysInRange();
+  var byEmpDay={}, byEmp={}, nameByNum={};
+  ENTRIES.forEach(function(e){ var num=String(e.EmployeeNumber||""), day=dkey(e.WorkDate), pt=(e.PayType||"Regular"); var k=num+"|"+day; var cd=byEmpDay[k]=byEmpDay[k]||{reg:0,ot:0,type:null}; if(pt==="Regular"){ cd.reg+=(parseFloat(e.Hours)||0); if(isOT(e)) cd.ot+=(parseFloat(e.Hours)||0); } else if(!cd.type) cd.type=pt; (byEmp[num]=byEmp[num]||[]).push(e); if(e.EmployeeName) nameByNum[num]=e.EmployeeName; });
+  var roster=rosterList(byEmp,nameByNum);
+  var h='<table class="grid"><thead><tr><th class="name">Employee</th><th class="l">Foreman</th><th class="tot">Total</th>';
+  days.forEach(function(dy){ var w=isWknd(dy); h+='<th class="'+(w?"wknd":"")+'">'+shortD(dy)+'<span class="dow">'+WD[parseISO(dy).getDay()]+'</span></th>'; });
+  h+='</tr></thead><tbody>';
+  roster.forEach(function(emp){
+    var num=String(emp.num), wk=0, wkOt=0, cells="";
+    days.forEach(function(dy){ var cd=byEmpDay[num+"|"+dy], w=isWknd(dy), base="hrs "+(w?"wknd ":""); if(cd&&cd.reg>0){ wk+=cd.reg; wkOt+=cd.ot; cells+='<td class="'+base+(cd.ot?'hasot':'')+'">'+fmtHM(cd.reg)+(cd.ot?'<span class="otsm">'+fmtHM(cd.ot)+' OT</span>':'')+'</td>'; } else if(cd&&cd.type){ cells+='<td class="'+base+'offcell">'+esc(cd.type)+'</td>'; } else { cells+='<td class="'+base+'z">-</td>'; } });
+    var hasEntries=!!(byEmp[num]&&byEmp[num].length), isOpen=(openEmp===num);
+    h+='<tr class="emprow'+(isOpen?" open":"")+'" data-num="'+esc(num)+'"><td class="name">'+caret(hasEntries,isOpen)+esc(emp.name||("#"+num))+'</td><td class="l" style="color:var(--muted)">'+esc(foremenFor(byEmp[num]))+'</td><td class="tot">'+(wk?fmtHM(wk):"--")+(wkOt?'<span class="otsm">'+fmtHM(wkOt)+' OT</span>':'')+'</td>'+cells+'</tr>';
+    if(isOpen&&hasEntries){ h+='<tr class="detrow"><td colspan="'+(3+days.length)+'" class="detail" id="det-'+esc(num)+'"></td></tr>'; }
+  });
+  h+='</tbody></table>';
+  E("grid").innerHTML=h; wireRows();
+  if(openEmp&&byEmp[openEmp]) renderDetail(openEmp,byEmp[openEmp]);
+}
+
+function renderSummary(){
+  var byEmp={}, nameByNum={};
+  ENTRIES.forEach(function(e){ var num=String(e.EmployeeNumber||""); (byEmp[num]=byEmp[num]||[]).push(e); if(e.EmployeeName)nameByNum[num]=e.EmployeeName; });
+  var roster=rosterList(byEmp,nameByNum);
+  var h='<table class="grid"><thead><tr><th class="name">Employee</th><th class="l">Foreman</th><th class="tot">Total hrs ('+shortD(iso(RS))+'–'+shortD(iso(RE))+')</th><th>Entries</th></tr></thead><tbody>';
+  roster.forEach(function(emp){ var num=String(emp.num), ents=byEmp[num]||[], tot=0; ents.forEach(function(e){tot+=parseFloat(e.Hours)||0;}); var isOpen=(openEmp===num);
+    h+='<tr class="emprow'+(isOpen?" open":"")+'" data-num="'+esc(num)+'"><td class="name">'+caret(ents.length,isOpen)+esc(emp.name||("#"+num))+'</td><td class="l" style="color:var(--muted)">'+esc(foremenFor(ents))+'</td><td class="tot">'+(tot?fmtHM(tot):"--")+'</td><td>'+(ents.length||"-")+'</td></tr>';
+    if(isOpen&&ents.length){ h+='<tr class="detrow"><td colspan="4" class="detail" id="det-'+esc(num)+'"></td></tr>'; }
+  });
+  h+='</tbody></table>';
+  E("grid").innerHTML=h; wireRows();
+  if(openEmp&&byEmp[openEmp]) renderDetail(openEmp,byEmp[openEmp]);
+}
+
+/* ===== Per-employee detail + edit ===== */
+function entryIndex(e){ return ENTRIES.indexOf(e); }
+function renderDetail(num, entries){
+  entries=entries.slice().sort(function(a,b){return dkey(a.WorkDate).localeCompare(dkey(b.WorkDate));});
+  var h='<h4>'+esc(entries[0].EmployeeName||("#"+num))+" — entries this week</h4><table class='ent'><thead><tr><th>Date</th><th>Foreman</th><th>Job</th><th>Phase/Line</th><th>Type</th><th>Hrs</th><th></th></tr></thead><tbody>";
+  entries.forEach(function(e){ var i=entryIndex(e);
+    h+='<tr id="ent-'+i+'"><td>'+esc(shortD(e.WorkDate))+'</td><td style="color:var(--muted)">'+esc(e.Foreman||"")+'</td><td>'+esc(e.JobNo||"")+'</td><td>'+esc((e.PhaseCode||"")+(e.LineNum?(" / "+e.LineNum):""))+'</td><td>'+esc(e.PayType||"")+(isOT(e)?' <span class="otb">OT</span>':'')+'</td><td>'+esc(e.Hours==null?"":e.Hours)+'</td><td style="text-align:right;white-space:nowrap"><button class="ebtn" data-a="edit" data-i="'+i+'">Edit</button><button class="ebtn danger" data-a="del" data-i="'+i+'">Delete</button></td></tr>';
+  });
+  h+='</tbody></table>';
+  E("det-"+num).innerHTML=h;
+  E("det-"+num).querySelectorAll("button[data-a]").forEach(function(b){ b.onclick=function(){ var i=+b.getAttribute("data-i"), a=b.getAttribute("data-a"); if(a==="del") delEntry(i); else editEntry(i); }; });
+}
+function opt(v,label,sel){ return '<option value="'+esc(v)+'"'+(sel?" selected":"")+'>'+esc(label)+'</option>'; }
+function phaseLineOptions(jobNo,curPhase,curLine){
+  var list=TASKS_BY_JOB[jobNo]||[];
+  if(!list.length) return '<option value="">(no phase/line codes — add them in Add Phase Codes)</option>';
+  return list.map(function(t){ var v=t.phase+"|"+t.line; var lbl=t.phase+(t.line?(" / "+t.line):"")+(t.pdesc?(" — "+t.pdesc):""); return opt(v,lbl,(t.phase===curPhase&&String(t.line)===String(curLine))); }).join("");
+}
+function fmtDateText(iso){ var p=String(iso).slice(0,10).split("-"); return parseInt(p[1])+"/"+parseInt(p[2])+"/"+p[0]; }
+function editEntry(i){
+  if(E("ef-row"+i)) { return; }
+  var r=ENTRIES[i], row=E("ent-"+i);
+  var dateVal=(r.WorkDate||"").slice(0,10);
+  var empOpts=EMPLIST.map(function(e){return opt(e.num,e.name+" (#"+e.num+")",String(e.num)===String(r.EmployeeNumber));}).join("");
+  var jobOpts=JOBS.map(function(j){return opt(j.no,j.no+" "+j.name,j.no===r.JobNo);}).join("");
+  var ptOpts=PAYTYPES.map(function(p){return opt(p,p,p===r.PayType);}).join("");
+  var html='<td colspan="6"><div class="efgrid">'+
+    '<label>Date<input type="date" id="ef-date'+i+'" value="'+dateVal+'"></label>'+
+    '<label>Employee<select id="ef-emp'+i+'">'+empOpts+'</select></label>'+
+    '<label>Job<select id="ef-job'+i+'">'+jobOpts+'</select></label>'+
+    '<label>Phase / Line<select id="ef-pl'+i+'">'+phaseLineOptions(r.JobNo,r.PhaseCode,r.LineNum)+'</select></label>'+
+    '<label>Hours<input type="number" step="0.25" id="ef-hr'+i+'" value="'+esc(r.Hours==null?"":r.Hours)+'"></label>'+
+    '<label>Pay Type<select id="ef-pt'+i+'">'+ptOpts+'</select></label>'+
+    (OT_COL?'<label>Overtime<select id="ef-ot'+i+'"><option value="0">No</option><option value="1"'+(isOT(r)?" selected":"")+'>Yes — overtime</option></select></label>':'')+
+    '</div><div style="padding:2px 0 6px"><button class="ebtn" id="ef-save'+i+'">Save changes</button><button class="ebtn" id="ef-cancel'+i+'">Cancel</button></div></td>';
+  var ef=document.createElement("tr"); ef.id="ef-row"+i; ef.innerHTML=html;
+  row.parentNode.insertBefore(ef, row.nextSibling);
+  E("ef-job"+i).onchange=function(){ E("ef-pl"+i).innerHTML=phaseLineOptions(E("ef-job"+i).value,"",""); };
+  E("ef-pt"+i).onchange=function(){ ptRule(i); };
+  ptRule(i);
+  E("ef-save"+i).onclick=function(){ saveEntry(i); };
+  E("ef-cancel"+i).onclick=function(){ var x=E("ef-row"+i); if(x) x.parentNode.removeChild(x); };
+}
+function ptRule(i){ var nonReg=(E("ef-pt"+i).value!=="Regular"); var hr=E("ef-hr"+i); hr.disabled=nonReg; if(nonReg){ hr.value=""; hr.placeholder="— no hours"; } else { hr.placeholder=""; } }
+async function saveEntry(i){
+  var dateV=E("ef-date"+i).value;
+  var empNum=E("ef-emp"+i).value, emp=EMPLIST.filter(function(e){return String(e.num)===String(empNum);})[0]||{};
+  var jobNo=E("ef-job"+i).value, job=JOBS.filter(function(j){return j.no===jobNo;})[0]||{};
+  var pl=(E("ef-pl"+i).value||"").split("|"), phase=pl[0]||"", line=pl[1]||"";
+  var pay=E("ef-pt"+i).value;
+  var hh=(pay==="Regular")?parseFloat(E("ef-hr"+i).value):0;
+  if(!dateV){ alert("Pick a date."); return; }
+  if(pay==="Regular" && isNaN(hh)){ alert("Enter a number of hours."); return; }
+  var fields={ WorkDate:dateV, WorkDateText:fmtDateText(dateV), EmployeeNumber:(emp.num||empNum), EmployeeName:(emp.name||""), JobNo:jobNo, JobName:(job.name||""), PhaseCode:phase, LineNum:line, Hours:hh, PayType:pay };
+  if(OT_COL&&E("ef-ot"+i)){ var o=(pay==="Regular"&&E("ef-ot"+i).value==="1"); fields.Overtime=OT_COL.boolean?o:(o?"Yes":"No"); }
+  try{ var token=await getToken();
+    var resp=await fetch(GRAPH+TC+"/items/"+ENTRIES[i].__id+"/fields",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(fields)});
+    if(!resp.ok) throw new Error("HTTP "+resp.status+" "+(await resp.text()).slice(0,140));
+    loadWeek();
+  }catch(e){ alert("Save failed: "+(e.message||e)); }
+}
+async function delEntry(i){
+  var r=ENTRIES[i];
+  if(!confirm("Delete this entry?\n"+(r.WorkDateText||shortD(r.WorkDate))+" · "+(r.EmployeeName||"")+" · "+(r.JobNo||"")+" · "+(r.Hours||"")+" hrs")) return;
+  try{ var token=await getToken();
+    var resp=await fetch(GRAPH+TC+"/items/"+ENTRIES[i].__id,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+    if(!resp.ok&&resp.status!==204) throw new Error("HTTP "+resp.status);
+    loadWeek();
+  }catch(e){ alert("Delete failed: "+(e.message||e)); }
+}
+
+/* ===== CSV (Viewpoint) — the shown pay week ===== */
+function cv(x){return (x==null)?"":String(x);}
+function regularEntries(){ return ENTRIES.filter(function(r){ return (r.PayType||"Regular")==="Regular"; }); }
+function rollupPhase(p){ p=String(p||"").trim(); if(/^12/.test(p)&&p!=="1220") return "1211"; if(/^18/.test(p)) return "1800"; return p; }
+/* lines that phase rp (1210/1800) has for a job, from Job Tasks */
+function rollLines(job, rp){ var ts=TASKS_BY_JOB[job]||[], out=[], seen={}; ts.forEach(function(t){ if(String(t.phase).trim()===rp && !seen[String(t.line)]){ seen[String(t.line)]=1; out.push(t.line); } }); return out; }
+var LINECHOICE={};  /* job|rp -> chosen line, when a job has several */
+function resolveLine(job, rp, orig){ var ls=rollLines(job,rp); if(ls.length===1) return ls[0]; if(ls.length>1){ var c=LINECHOICE[job+"|"+rp]; return (c!=null&&c!=="")?c:ls[0]; } return orig; }
+function buildCSV(){
+  var HEADER="Date,Hours,Job No.,,Job Name,,Phase Code,Line#,Employee Number,,,Employee Name", CRLF="\r\n";
+  var lines=regularEntries().map(function(r){ var rp=rollupPhase(r.PhaseCode); var ln=(rp!==String(r.PhaseCode).trim())?resolveLine(r.JobNo,rp,r.LineNum):r.LineNum; return [cv(r.WorkDateText),cv(r.Hours),cv(r.JobNo),"",cv(r.JobName),"",cv(rp),cv(ln),cv(r.EmployeeNumber),"","",cv(r.EmployeeName)].join(","); });
+  return HEADER+CRLF+lines.join(CRLF)+CRLF;
+}
+/* jobs whose rolled-up fab time could land on >1 line and need a pick */
+function ambiguousRolls(){
+  var need={};
+  regularEntries().forEach(function(r){ var rp=rollupPhase(r.PhaseCode); if(rp===String(r.PhaseCode).trim()) return; var key=r.JobNo+"|"+rp; if(key in need) return; if(rollLines(r.JobNo,rp).length>1 && (LINECHOICE[key]==null||LINECHOICE[key]==="")) need[key]={job:r.JobNo,rp:rp,lines:rollLines(r.JobNo,rp)}; });
+  return Object.keys(need).map(function(k){return need[k];});
+}
+function doDownload(){
+  var blob=new Blob([buildCSV()],{type:"text/csv;charset=utf-8"}), url=URL.createObjectURL(blob), a=document.createElement("a");
+  a.href=url; a.download="Bassett_Timecard_"+iso(RS)+"_to_"+iso(RE)+".csv";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  E("msg").style.color="#15803d"; E("msg").textContent="Downloaded "+regularEntries().length+" worked-hour entries for "+shortD(iso(RS))+" – "+shortD(iso(RE))+" (12xx→1211 except 1220, 18xx→1800; sick/vac/holiday excluded).";
+}
+E("csvBtn").onclick=function(){
+  if(!ENTRIES.length){ E("msg").textContent="Nothing to export for this week."; return; }
+  var amb=ambiguousRolls();
+  if(amb.length){
+    var h='<div style="background:#fff;border:1.5px solid var(--vm);border-radius:10px;padding:14px;margin-top:10px"><b>Pick the payroll line for rolled-up fab time</b><div style="font-size:12px;color:var(--muted);margin:4px 0 10px">These jobs have more than one line under the rolled-up phase. Choose which line that job\'s fab hours should land on.</div>';
+    amb.forEach(function(a){ h+='<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="min-width:140px;font-weight:600">'+esc(a.job)+' &rarr; '+a.rp+'</span><select data-key="'+esc(a.job+"|"+a.rp)+'">'+a.lines.map(function(l){return '<option value="'+esc(l)+'">Line '+esc(l)+'</option>';}).join("")+'</select></div>'; });
+    h+='<button class="btn red" id="pickDone" style="margin-top:10px">Apply &amp; download</button></div>';
+    E("linePick").innerHTML=h; E("linePick").style.display="block";
+    E("pickDone").onclick=function(){ E("linePick").querySelectorAll("select[data-key]").forEach(function(s){ LINECHOICE[s.getAttribute("data-key")]=s.value; }); E("linePick").style.display="none"; E("linePick").innerHTML=""; doDownload(); };
+    return;
+  }
+  doDownload();
+};
+
+/* ===== Wiring ===== */
+function setWeek(ws){ weekStart=ws; RS=ws; RE=addDays(ws,6); openEmp=null; E("rfrom").value=iso(RS); E("rto").value=iso(RE); loadWeek(); }
+E("prev").onclick=function(){ setWeek(addDays(weekStart,-7)); };
+E("next").onclick=function(){ setWeek(addDays(weekStart,7)); };
+E("thisWk").onclick=function(){ setWeek(payWeek(new Date()).start); };
+E("apply").onclick=function(){ var f=E("rfrom").value,t=E("rto").value; if(!f||!t){ alert("Pick both a From and To date."); return; } if(t<f){ alert("The To date must be on or after From."); return; } RS=parseISO(f); RE=parseISO(t); openEmp=null; loadWeek(); };
+E("filter").oninput=function(){ renderView(); };
+</script>
+<script>
+/* ===== Job lists show NAME first, A–Z (e.g. "Epic Phase II · A26103") =====
+   Works on any <select> or <datalist> whose options are jobs. Values the page saves are unchanged:
+   a picked datalist entry is turned back into "A26103 Epic Phase II" before the page reads it. */
+(function(){
+  var NO="[A-Z]?\\d{2}[A-Z]?-?\\d{3,}";
+  var FWD=new RegExp("^("+NO+")(?:\\s*·\\s*|\\s+)(.+)$"), REV=new RegExp("^(.+?)\\s+·\\s+("+NO+")$");
+  function fl(t){ var m=FWD.exec(String(t||"").trim()); return m?{no:m[1],name:m[2].trim()}:null; }
+  function cmp(a,b){ return a.k.localeCompare(b.k,undefined,{sensitivity:"base",numeric:true}); }
+  function doSelect(sel){
+    var opts=Array.prototype.slice.call(sel.options), real=opts.filter(function(o){return o.value!=="";});
+    var jobs=real.filter(function(o){ return o.getAttribute("data-vmflip")||fl(o.textContent); });
+    if(jobs.length<2||jobs.length<real.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmflip");})) return;
+    var v=sel.value;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmflip")) return; if(!o.hasAttribute("value")) o.setAttribute("value",o.textContent); var f=fl(o.textContent); o.textContent=f.name+" · "+f.no; o.setAttribute("data-vmflip","1"); });
+    var items=jobs.map(function(o){return {o:o,k:o.textContent.toLowerCase()};}).sort(cmp);
+    items.forEach(function(it){ sel.appendChild(it.o); });
+    opts.filter(function(o){return jobs.indexOf(o)<0&&o.value!=="";}).forEach(function(o){ sel.appendChild(o); });
+    sel.value=v;
+  }
+  function doList(dl){
+    var opts=Array.prototype.slice.call(dl.options), jobs=opts.filter(function(o){ return o.getAttribute("data-vmorig")||fl(o.value); });
+    if(jobs.length<2||jobs.length<opts.length*0.6) return;
+    if(jobs.every(function(o){return o.getAttribute("data-vmorig");})) return;
+    jobs.forEach(function(o){ if(o.getAttribute("data-vmorig")) return; var f=fl(o.value); o.setAttribute("data-vmorig",o.value); o.value=f.name+" · "+f.no; });
+    jobs.map(function(o){return {o:o,k:o.value.toLowerCase()};}).sort(cmp).forEach(function(it){ dl.appendChild(it.o); });
+  }
+  var busy=false;
+  function scan(){ if(busy) return; busy=true; try{ document.querySelectorAll("select").forEach(doSelect); document.querySelectorAll("datalist").forEach(doList); }catch(e){} busy=false; }
+  function back(e){ var t=e.target; if(!t||t.tagName!=="INPUT"||!t.getAttribute("list")) return; var m=REV.exec(String(t.value||"").trim()); if(m) t.value=m[2]+" "+m[1]; }
+  document.addEventListener("input",back,true); document.addEventListener("change",back,true); document.addEventListener("focusout",back,true);
+  var tmr=null; new MutationObserver(function(){ if(busy) return; clearTimeout(tmr); tmr=setTimeout(scan,30); }).observe(document.documentElement,{childList:true,subtree:true});
+  if(document.readyState!=="loading") scan(); else document.addEventListener("DOMContentLoaded",scan);
+  window.vmJobScan=scan;
+})();
+</script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
