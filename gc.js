@@ -621,7 +621,7 @@ VIEWS.punch = function (m) {
   listView(m, { top: top });
 };
 VIEWS.punchDetail = function (m, r) {
-  var canClose = ["owner", "pm", "super"].indexOf(S.role) >= 0;
+  var canClose = ["owner", "admin", "pm", "super"].indexOf(S.role) >= 0;
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button>' + (S.role !== "sub" ? ' <button class="btn ghost" id="gc-edit">Edit</button>' : "");
   E("gc-back").onclick = function () { go("punch"); };
   if (E("gc-edit")) E("gc-edit").onclick = function () { go("punch", "form", r); };
