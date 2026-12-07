@@ -893,7 +893,9 @@ VIEWS.gate = function (m) {
 };
 
 /* ---------- QR sign for a job's gate sign-in (show on screen or print and post at the gate) ---------- */
-function gateLink(job) { return (S.demo ? "https://portal.bassettconstruction.net" : location.origin) + "/gc.html#gate?job=" + encodeURIComponent(job); }
+/* QR goes to the public Microsoft Form (no portal login needed); a flow copies each response into the Gate Log. */
+var GATE_FORM = "https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=QNVDdkXWs02PoCt82ljxw4kvmqqttRtCpyVLHjCbRxhUQUdLSksxOFNJVjJQVklZMDlJRDA4VU5MNi4u", GATE_JOBQ = "rbcdb14c6a540411482aeba85c8ec058d";
+function gateLink(job) { return GATE_FORM + "&" + GATE_JOBQ + "=" + encodeURIComponent(job); }
 function loadQR() {
   return window.QRCode ? Promise.resolve() : new Promise(function (ok, no) {
     var sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
@@ -904,7 +906,7 @@ function qrSign(job) {
   var link = gateLink(job), old = document.getElementById("gc-qrwrap"); if (old) old.remove();
   var w = document.createElement("div"); w.id = "gc-qrwrap"; w.className = "gc qrwrap";
   w.innerHTML = '<div class="qrsign"><img src="' + (GC.logo || "logo.png") + '" alt="Bassett Construction"><h2>Sign in here</h2><div class="qrjob">' + esc(job + " · " + jobName(job)) + '</div><div id="gc-qrbox" class="qrbox"></div>' +
-    '<p>Scan with your phone camera to sign in and out of this jobsite.</p><p class="qrurl">' + esc(link) + '</p></div>' +
+    '<p>Scan with your phone camera to sign in. Job number: <b>' + esc(job) + '</b></p></div>' +
     '<div class="qrbtns"><button class="btn" id="gc-qrprint">Print sign</button> <button class="btn ghost" id="gc-qrclose">Close</button></div>';
   document.body.appendChild(w);
   w.querySelector("#gc-qrclose").onclick = function () { w.remove(); };
