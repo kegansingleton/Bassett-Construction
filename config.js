@@ -16,6 +16,11 @@ window.APP = {
   /* Mailbox the report emails come from / go to */
   reportsTo: "reports@bassettconstruction.net",
 
+  /* Sub safety & QC forms: a separate SharePoint site holding only the drop-box list.
+     Subs (guests) get rights to that one list and can only see the items they created. */
+  subSite: "bassettconstruction.sharepoint.com,f3e34f01-d713-4549-812d-e64faba8f5c8,79a3b861-4774-4815-92dc-5ccf0b966746",
+  subDropList: "422f3cc6-03f7-497b-afd3-2484c6f14406",
+
   /* Starting roles (the Employee Setup page takes over once people are loaded) */
   owners: ["rosss@bassettconstruction.net", "kegan@bassettconstruction.net"],
   pms: [],
@@ -43,12 +48,14 @@ window.APP = {
     mytasks:   { h: "/mytasks.html",       i: "&#128204;", n: "My Items",           s: "Everything assigned to you" },
     budgets:   { h: "/gc.html#budget",     i: "&#128181;", n: "Job Budgets",        s: "Load Viewpoint estimate; sets timecard phases", w: "pm" },
     forecast:  { h: "/gc.html#forecast",   i: "&#128200;", n: "Revenue Forecast",   s: "FY Apr–Mar: revenue, cost, margin", w: "owner" },
+    subaccess: { h: "/gc.html#subaccess",  i: "&#128273;", n: "Sub Forms Access",   s: "Add / remove sub emails per job" },
+    subforms:  { h: "/gc.html#subforms",   i: "&#128203;", n: "Sub Safety & QC Forms", s: "Hot work, firestop, permits, JHAs" },
     webjobs:   { h: "/gc.html#jobs",       i: "&#127760;", n: "Jobs & Website",     s: "Publish projects to the site" }
   },
   sections: [
-    ["Field", ["timecard", "gcdaily", "punch", "schedule", "gate", "lookahead", "rentals", "fuel", "mysubs"]],
+    ["Field", ["timecard", "gcdaily", "punch", "schedule", "gate", "subaccess", "lookahead", "rentals", "fuel", "mysubs"]],
     ["Project", ["actions", "mytasks", "rfis", "submittals", "changes", "meetings", "transmittal", "files", "curjobs"]],
-    ["Safety & training", ["toolbox", "incident", "closecall", "training", "certs", "sds"]],
+    ["Safety & training", ["subforms", "toolbox", "incident", "closecall", "training", "certs", "sds"]],
     ["HR & documents", ["absence", "writeup", "sop"]],
     ["Management", ["dashboard", "forecast", "compliance", "lareview", "bids", "fleetfuel"]],
     ["Office setup", ["employees", "tcadmin", "jobsetup", "budgets", "phasecodes", "subs", "webjobs"]]
@@ -77,8 +84,18 @@ window.APP = {
     bids: "Bid Log", certs: "Certifications", closecall: "Close Call Reports", safetystats: "Safety Stats", incident: "Incident Reports",
     rentals: "Equipment Rentals", toolboxsign: "Toolbox Talk Sign-Ins", toolboxtalks: "Toolbox Talks", training: "Training Sessions",
     transmittal: "Transmittals", fuel: "Vehicle Fuel Reports", writeup: "Employee Write-Ups", writeuptally: "Write-Up Tally",
-    budget: "Job Budget"
+    budget: "Job Budget", subaccess: "Sub Form Access", subforms: "Sub Form Records"
   }
 };
 APP.emailRe = new RegExp("@" + APP.emailDomain.replace(/\./g, "\\.") + "$", "i");
 APP.list = function (k) { return encodeURIComponent(APP.lists[k] || k); };
+/* Outside (guest) sign-ins only belong on the sub forms page. Data is locked down in SharePoint regardless;
+   this just keeps a sub from landing on staff pages that would show them nothing but errors. */
+(function () {
+  try {
+    if (/\/subforms\.html$/.test(location.pathname)) return;
+    var names = [];
+    for (var i = 0; i < localStorage.length; i++) { var v = localStorage.getItem(localStorage.key(i)) || ""; if (v.indexOf('"authorityType"') > 0 && v.indexOf('"username"') > 0) { var u = (JSON.parse(v).username || "").toLowerCase(); if (u) names.push(u); } }
+    if (names.length && !names.some(function (u) { return APP.emailRe.test(u); })) location.replace("/subforms.html");
+  } catch (e) {}
+})();

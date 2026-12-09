@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Bassett Construction — Subcontractor Forms</title>
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<script src="/subforms-defs.js?v=1"></script>
+<style>
+:root{--r:#d7191f;--rd:#8f0f14;--tint:#fbe9ec;--ink:#1c2230;--mut:#5d6675;--line:#e4e7ec;--bg:#f6f7f9;--green:#15803d}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.w{max-width:860px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+header{background:#fff;border-bottom:3px solid var(--r)}
+header .w{display:flex;align-items:center;justify-content:space-between;height:64px;gap:12px}
+header img{height:38px}
+.who{font-size:13px;color:var(--mut);text-align:right}
+.who a{color:var(--rd)}
+.band{background:var(--rd);color:#fff}
+.band .w{padding-block:14px}
+.band h1{margin:0;font-size:20px}
+.band p{margin:2px 0 0;opacity:.85;font-size:14px}
+main{padding:18px 0 48px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tile{display:block;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;color:inherit}
+.tile:hover{border-color:var(--r);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.tile b{display:block;font-size:16px}.tile span{font-size:13px;color:var(--mut)}.tile i{font-style:normal;font-size:22px}
+h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:18px 0 8px;color:var(--rd)}
+label.f{display:block;margin:0 0 12px}label.f>span{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:4px}
+input,select,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid #cfd4dc;border-radius:8px;background:#fff}
+textarea{min-height:80px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:600px){.grid2{grid-template-columns:1fr}}
+table.ck{width:100%;border-collapse:collapse;font-size:15px}
+table.ck td{border-top:1px solid var(--line);padding:8px 4px;vertical-align:middle}
+table.ck td.o{white-space:nowrap;text-align:right}
+.seg{display:inline-flex;border:1px solid #cfd4dc;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:#fff;padding:7px 10px;cursor:pointer}
+.seg button+button{border-left:1px solid #cfd4dc}
+.seg button.on{background:var(--rd);color:#fff}
+.rep{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#fafbfc}
+.rep .rh{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:6px}
+.btn{font:inherit;font-weight:700;border:0;border-radius:8px;padding:11px 18px;cursor:pointer;background:var(--r);color:#fff}
+.btn.g{background:#fff;color:var(--rd);border:1px solid var(--line)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.5}
+.mut{color:var(--mut)}.sm{font-size:13px}.err{color:#b91c1c}.ok{color:var(--green)}
+canvas.sig{width:100%;height:160px;border:1px dashed #9aa3af;border-radius:8px;background:#fff;touch-action:none}
+.photos{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.photos div{position:relative}.photos img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.photos button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:24px;height:24px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.hist{width:100%;border-collapse:collapse;font-size:14px}.hist td,.hist th{text-align:left;padding:8px 6px;border-top:1px solid var(--line)}
+.hist tr{cursor:pointer}.hist tr:hover td{background:#fafbfc}
+.legal{font-size:12px;color:var(--mut);border-top:1px solid var(--line);margin-top:24px;padding-top:12px}
+.gate{max-width:440px;margin:40px auto;text-align:center}
+iframe.rep{width:100%;height:75vh;border:1px solid var(--line);border-radius:10px;background:#fff}
+.req::after{content:" *";color:var(--r)}
+</style>
+</head>
+<body>
+<header><div class="w"><img src="/logo.png" alt="Bassett Construction"><div class="who" id="who"></div></div></header>
+<div class="band"><div class="w"><h1 id="bandT">Subcontractor Safety &amp; QC Forms</h1><p id="bandS">Bassett Construction standard forms</p></div></div>
+<main><div class="w" id="app"><p class="mut">Loading…</p></div></main>
+<script>
+(function(){
+"use strict";
+var F=window.SUBFORMS, SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var LIST=APP.subDropList, SITEP="https://graph.microsoft.com/v1.0/sites/"+APP.subSite+"/lists/"+LIST+"/items";
+var LEGAL='These forms are provided by Bassett Construction as reference templates for convenience. Use of these forms does not transfer to Bassett Construction any responsibility for the subcontractor\'s safety program, means and methods, training, supervision, or compliance with OSHA and other applicable regulations, which remain the subcontractor\'s responsibility.';
+var Q=new URLSearchParams(location.search), A=document.getElementById("app");
+var ctx={job:Q.get("job")||"",jn:Q.get("jn")||"",co:Q.get("co")||""};
+try{ if(ctx.job) localStorage.setItem("bcsf_ctx",JSON.stringify(ctx)); else ctx=JSON.parse(localStorage.getItem("bcsf_ctx")||"{}")||ctx; }catch(e){}
+var msalApp=new msal.PublicClientApplication({auth:{clientId:APP.clientId,authority:"https://login.microsoftonline.com/"+APP.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
+var acct=null, HIST=[];
+function E(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function pad(n){return(n<10?"0":"")+n;}
+function today(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+async function tok(){ try{ return (await msalApp.acquireTokenSilent({scopes:[SCOPE],account:acct})).accessToken; }catch(e){ msalApp.acquireTokenRedirect({scopes:[SCOPE],account:acct}); throw e; } }
+async function gx(m,u,b){ var t=await tok(); var r=await fetch(u,{method:m,headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}); var j=r.status===204?{}:await r.json().catch(function(){return{};}); if(!r.ok) throw new Error((j.error&&j.error.message)||("HTTP "+r.status)); return j; }
+
+function gate(msg){
+  E("who").innerHTML="";
+  A.innerHTML='<div class="gate card"><h2>Sign in to fill out forms</h2><p class="mut">Use the email address Bassett Construction sent your invitation to. Microsoft will email you a one-time code — no password or account needed.</p>'+
+   (msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="btn" id="go">Continue with my email</button><p class="legal">'+esc(LEGAL)+'</p></div>';
+  E("go").onclick=function(){ msalApp.loginRedirect({scopes:[SCOPE],loginHint:Q.get("e")||undefined,prompt:"select_account"}); };
+}
+msalApp.handleRedirectPromise().then(function(r){
+  acct=(r&&r.account)||msalApp.getAllAccounts()[0]||null;
+  if(!acct) return gate();
+  msalApp.setActiveAccount(acct); start();
+}).catch(function(e){ gate("Sign-in didn't finish: "+e.message); });
+
+async function start(){
+  E("who").innerHTML=esc(acct.username)+' · <a href="#" id="so">Sign out</a>';
+  E("so").onclick=function(e){e.preventDefault(); localStorage.removeItem("bcsf_ctx"); msalApp.logoutRedirect({account:acct,postLogoutRedirectUri:location.origin+location.pathname});};
+  A.innerHTML='<p class="mut">Loading your forms…</p>';
+  try{
+    var j=await gx("GET",SITEP+"?$expand=fields($select=Title,JobNo,JobName,FormType,FormName,Company,CompletedBy,FormDate,ReportHTML,Created)&$top=500");
+    HIST=(j.value||[]).map(function(i){var f=i.fields||{};f.id=i.id;return f;});
+  }catch(e){
+    if(/403|denied|forbidden|not found|itemNotFound/i.test(e.message)) return A.innerHTML='<div class="card"><h2>No access yet</h2><p>This email ('+esc(acct.username)+') hasn\'t been given access to Bassett Construction forms, or access was removed. Ask your Bassett superintendent or project manager to add you to the job.</p><p class="sm mut">If you were just added, wait a minute and refresh.</p></div>';
+    return A.innerHTML='<div class="card err">Could not load: '+esc(e.message)+'</div>';
+  }
+  HIST.sort(function(a,b){return String(b.Created).localeCompare(String(a.Created));});
+  if(!ctx.job&&HIST[0]) ctx={job:HIST[0].JobNo,jn:HIST[0].JobName,co:HIST[0].Company};
+  home();
+}
+function jobLabel(){ return ctx.job?(ctx.job+(ctx.jn?" · "+ctx.jn:"")):""; }
+function home(){
+  E("bandT").textContent="Subcontractor Safety & QC Forms"; E("bandS").textContent=jobLabel()||"Bassett Construction standard forms";
+  var jobs={}; HIST.forEach(function(h){ if(h.JobNo) jobs[h.JobNo]=h.JobName||""; }); if(ctx.job) jobs[ctx.job]=ctx.jn||jobs[ctx.job]||"";
+  var jk=Object.keys(jobs);
+  A.innerHTML=(jk.length>1?'<div class="card"><label class="f"><span>Job</span><select id="jsel">'+jk.map(function(k){return'<option value="'+esc(k)+'"'+(k===ctx.job?" selected":"")+'>'+esc(k+(jobs[k]?" · "+jobs[k]:""))+'</option>';}).join("")+'</select></label></div>':'')+
+   (ctx.job?'<h2>Start a form</h2><div class="tiles">'+Object.keys(F).map(function(k){return'<button class="tile" data-f="'+k+'"><i>'+F[k].icon+'</i><b>'+esc(F[k].name)+'</b><span>'+esc(F[k].blurb)+'</span></button>';}).join("")+'</div>'
+     :'<div class="card"><p>Open the link in your Bassett Construction invitation email to pick your job.</p></div>')+
+   '<div class="card" style="margin-top:18px"><h2>My submitted forms</h2>'+(HIST.length?'<table class="hist"><thead><tr><th>Date</th><th>Form</th><th>Job</th><th>By</th></tr></thead><tbody>'+HIST.map(function(h){return'<tr data-h="'+h.id+'"><td>'+esc(String(h.FormDate||h.Created||"").slice(0,10))+'</td><td>'+esc(h.FormName)+'</td><td>'+esc(h.JobNo)+'</td><td>'+esc(h.CompletedBy)+'</td></tr>';}).join("")+'</tbody></table>':'<p class="mut">Nothing yet. Forms you submit show up here, and a copy is emailed to you.</p>')+'</div>'+
+   '<p class="legal">'+esc(LEGAL)+'</p>';
+  if(E("jsel")) E("jsel").onchange=function(){ ctx.job=this.value; ctx.jn=jobs[this.value]; var h=HIST.find(function(x){return x.JobNo===ctx.job;}); if(h&&!ctx.co) ctx.co=h.Company; try{localStorage.setItem("bcsf_ctx",JSON.stringify(ctx));}catch(e){} home(); };
+  A.querySelectorAll("[data-f]").forEach(function(b){ b.onclick=function(){ form(b.getAttribute("data-f")); }; });
+  A.querySelectorAll("[data-h]").forEach(function(tr){ tr.onclick=function(){ var h=HIST.find(function(x){return String(x.id)===tr.getAttribute("data-h");}); view(h); }; });
+  window.scrollTo(0,0);
+}
+function view(h){
+  A.innerHTML='<p><button class="btn g sm" id="bk">&larr; Back</button></p><iframe class="rep" sandbox="" id="rf"></iframe>';
+  E("rf").srcdoc=h.ReportHTML||"<p>No copy saved.</p>"; E("bk").onclick=home; window.scrollTo(0,0);
+}
+
+/* ---------- form engine ---------- */
+var CUR=null, VAL={}, PH=[], SIG=null;
+function input(f,v,pre){
+  var id=(pre||"")+f.n, L='<label class="f"><span'+(f.req?' class="req"':'')+'>'+esc(f.l||f.n)+'</span>';
+  if(f.t==="M") return L+'<textarea data-k="'+id+'">'+esc(v)+'</textarea></label>';
+  if(f.t==="C") return L+'<select data-k="'+id+'"><option value=""></option>'+f.o.map(function(o){return'<option'+(o===v?" selected":"")+'>'+esc(o)+'</option>';}).join("")+'</select></label>';
+  var ty={D:"date",TM:"time",N:"number"}[f.t]||"text";
+  return L+'<input type="'+ty+'"'+(ty==="number"?' inputmode="decimal" step="any"':'')+' data-k="'+id+'" value="'+esc(v)+'"></label>';
+}
+function form(k){
+  CUR=k; var d=F[k]; VAL={Company:ctx.co||"",CompletedBy:acct.name&&acct.name.indexOf("@")<0?acct.name:"",FormDate:today()}; PH=[]; SIG=null;
+  d.fields.forEach(function(f){ if(f.t==="R") VAL[f.n]=[{}].concat(f.min>1?[{}]:[]); if(f.t==="CK") VAL[f.n]={}; });
+  E("bandT").textContent=d.name; E("bandS").textContent=jobLabel();
+  draw();
+}
+function draw(){
+  var d=F[CUR], h='<p><button class="btn g sm" id="bk">&larr; All forms</button></p><div class="card"><div class="grid2">'+
+   '<label class="f"><span>Job</span><input value="'+esc(jobLabel())+'" disabled></label>'+input({n:"FormDate",l:"Date",t:"D",req:1},VAL.FormDate)+
+   input({n:"Company",l:"Company",t:"T",req:1},VAL.Company)+input({n:"CompletedBy",l:"Completed by",t:"T",req:1},VAL.CompletedBy)+'</div>';
+  d.fields.forEach(function(f){
+    if(f.t==="CK"){ h+='<h3>'+esc(f.l)+'</h3><table class="ck">'+f.items.map(function(it,i){var a=VAL[f.n][i]||"";return'<tr><td>'+esc(it)+'</td><td class="o"><span class="seg" data-ck="'+f.n+'" data-i="'+i+'">'+["Yes","No","N/A"].map(function(o){return'<button type="button"'+(a===o?' class="on"':'')+'>'+o+'</button>';}).join("")+'</span></td></tr>';}).join("")+'</table>'; return; }
+    if(f.t==="R"){ h+='<h3>'+esc(f.l)+'</h3>'+VAL[f.n].map(function(r,ri){return'<div class="rep"><div class="rh"><span>#'+(ri+1)+'</span>'+(VAL[f.n].length>1?'<button type="button" class="btn g sm" data-rm="'+f.n+'" data-i="'+ri+'">Remove</button>':'')+'</div><div class="grid2">'+f.f.map(function(sf){return input(sf,r[sf.n]||"",f.n+"."+ri+".");}).join("")+'</div></div>';}).join("")+'<button type="button" class="btn g sm" data-add="'+f.n+'">+ Add row</button>'; return; }
+    h+=input(f,VAL[f.n]||"");
+  });
+  h+='<h3>Photos <span class="mut sm">(up to 4)</span></h3><div class="photos">'+PH.map(function(p,i){return'<div><img src="'+p+'" alt=""><button type="button" data-px="'+i+'">&times;</button></div>';}).join("")+'</div>'+(PH.length<4?'<input type="file" accept="image/*" capture="environment" id="ph" multiple>':'')+
+   '<h3 class="req">Signature</h3><canvas class="sig" id="sig"></canvas><p class="sm"><button type="button" class="btn g sm" id="sigc">Clear</button> <span class="mut">Sign with your finger or mouse.</span></p>'+
+   '<label class="f" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="cert" style="width:auto;margin-top:4px"><span style="font-weight:400;color:var(--ink)">I completed this form and the information is accurate. I understand my company remains responsible for its own safety program and compliance.</span></label>'+
+   '<p><button class="btn" id="sub">Submit form</button> <span id="msg" class="sm"></span></p></div><p class="legal">'+esc(LEGAL)+'</p>';
+  A.innerHTML=h; wire(); window.scrollTo(0,0);
+}
+function collect(){
+  A.querySelectorAll("[data-k]").forEach(function(el){ var k=el.getAttribute("data-k").split("."); if(k.length===3) VAL[k[0]][+k[1]][k[2]]=el.value; else VAL[k[0]]=el.value; });
+}
+function wire(){
+  E("bk").onclick=function(){ if(confirm("Leave this form? What you entered will be lost.")) home(); };
+  A.querySelectorAll("[data-ck] button").forEach(function(b){ b.onclick=function(){ var s=b.parentNode; VAL[s.getAttribute("data-ck")][+s.getAttribute("data-i")]=b.textContent; s.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b);}); }; });
+  A.querySelectorAll("[data-add]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); VAL[b.getAttribute("data-add")].push({}); draw(); }; });
+  A.querySelectorAll("[data-rm]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); VAL[b.getAttribute("data-rm")].splice(+b.getAttribute("data-i"),1); draw(); }; });
+  A.querySelectorAll("[data-px]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); PH.splice(+b.getAttribute("data-px"),1); draw(); }; });
+  if(E("ph")) E("ph").onchange=async function(){ collect(); sigSave(); var fs=[].slice.call(this.files,0,4-PH.length); for(var i=0;i<fs.length;i++){ try{ PH.push(await shrink(fs[i])); }catch(e){} } draw(); };
+  sigPad(); E("sigc").onclick=function(){ SIG=null; sigPad(); };
+  E("sub").onclick=submit;
+}
+/* signature pad */
+var SC=null, inked=false;
+function sigPad(){
+  var c=E("sig"); SC=c; var r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1; c.width=r.width*dpr; c.height=r.height*dpr;
+  var x=c.getContext("2d"); x.scale(dpr,dpr); x.lineWidth=2.2; x.lineCap="round"; x.strokeStyle="#111"; inked=false;
+  if(SIG){ var im=new Image(); im.onload=function(){ x.drawImage(im,0,0,r.width,r.height); inked=true; }; im.src=SIG; }
+  var dn=false; function p(e){ var b=c.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top]; }
+  c.onpointerdown=function(e){ dn=true; c.setPointerCapture(e.pointerId); var q=p(e); x.beginPath(); x.moveTo(q[0],q[1]); };
+  c.onpointermove=function(e){ if(!dn) return; var q=p(e); x.lineTo(q[0],q[1]); x.stroke(); inked=true; };
+  c.onpointerup=c.onpointercancel=function(){ dn=false; };
+}
+function sigSave(){ if(SC&&inked){ var o=document.createElement("canvas"); o.width=600; o.height=Math.round(600*SC.height/SC.width); var g=o.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,o.width,o.height); g.drawImage(SC,0,0,o.width,o.height); SIG=o.toDataURL("image/jpeg",.7); } }
+/* photos: shrink until each fits in one list field */
+function shrink(file){ return new Promise(function(ok,no){ var fr=new FileReader(); fr.onload=function(){ var im=new Image(); im.onload=function(){ var max=1600,q=.72,out; for(var t=0;t<8;t++){ var s=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); out=c.toDataURL("image/jpeg",q); if(out.length<140000) return ok(out); max=Math.round(max*.82); q=Math.max(.4,q-.07); } ok(out); }; im.onerror=no; im.src=fr.result; }; fr.onerror=no; fr.readAsDataURL(file); }); }
+
+function report(d,v,sig){
+  var row=function(l,x){return'<tr><th>'+esc(l)+'</th><td>'+esc(x||"—")+'</td></tr>';};
+  var h='<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font:14px Arial,sans-serif;color:#1c2230;margin:16px}h1{font-size:18px;margin:0;color:#8f0f14}h2{font-size:14px;margin:16px 0 6px;color:#8f0f14}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9dde3;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f6f7f9;width:38%}.ct th{width:auto}.legal{font-size:11px;color:#5d6675;margin-top:16px}</style></head><body>'+
+   '<div style="border-bottom:3px solid #d7191f;padding-bottom:8px;margin-bottom:10px"><b style="font-size:16px">BASSETT CONSTRUCTION</b><h1>'+esc(d.name)+'</h1></div><table>'+
+   row("Job",jobLabel())+row("Date",v.FormDate)+row("Company",v.Company)+row("Completed by",v.CompletedBy)+row("Submitted by (sign-in)",acct.username);
+  d.fields.forEach(function(f){ if(f.t!=="CK"&&f.t!=="R") h+=row(f.l||f.n,v[f.n]); });
+  h+='</table>';
+  d.fields.forEach(function(f){
+    if(f.t==="CK") h+='<h2>'+esc(f.l)+'</h2><table>'+f.items.map(function(it,i){return'<tr><td>'+esc(it)+'</td><td style="width:70px;font-weight:bold">'+esc(v[f.n][i]||"—")+'</td></tr>';}).join("")+'</table>';
+    if(f.t==="R"){ var rs=v[f.n].filter(function(r){return Object.keys(r).some(function(k){return r[k];});}); h+='<h2>'+esc(f.l)+'</h2>'+(rs.length?'<table class="ct"><tr>'+f.f.map(function(s){return'<th>'+esc(s.l||s.n)+'</th>';}).join("")+'</tr>'+rs.map(function(r){return'<tr>'+f.f.map(function(s){return'<td>'+esc(r[s.n]||"")+'</td>';}).join("")+'</tr>';}).join("")+'</table>':'<p>None entered.</p>'); }
+  });
+  h+='<h2>Signature</h2>'+(sig?'<img src="'+sig+'" style="max-width:320px;border:1px solid #d9dde3">':'')+'<p>Photos: '+PH.length+(PH.length?' (attached to the email copy and kept with the record)':'')+'</p>';
+  return h+'<p class="legal">'+esc(LEGAL)+'</p></body></html>';
+}
+async function submit(){
+  collect(); sigSave(); var d=F[CUR], msg=E("msg"), miss=[];
+  if(!VAL.Company) miss.push("Company"); if(!VAL.CompletedBy) miss.push("Completed by"); if(!VAL.FormDate) miss.push("Date");
+  d.fields.forEach(function(f){ if(f.req&&!VAL[f.n]) miss.push(f.l||f.n); });
+  if(!SIG) miss.push("Signature"); if(!E("cert").checked) miss.push("the certification checkbox");
+  if(miss.length){ msg.className="sm err"; msg.textContent="Please fill in: "+miss.join(", "); return; }
+  var data={}; d.fields.forEach(function(f){ data[f.n]=VAL[f.n]; });
+  var fields={Title:d.name+" — "+ctx.job, JobNo:ctx.job, JobName:ctx.jn||"", FormType:CUR, FormName:d.name, Company:VAL.Company, CompletedBy:VAL.CompletedBy, FormDate:VAL.FormDate,
+    Data:JSON.stringify(data), Signature:SIG, ReportHTML:report(d,VAL,SIG)};
+  PH.forEach(function(p,i){ fields["Photo"+(i+1)]=p; });
+  E("sub").disabled=true; msg.className="sm mut"; msg.textContent="Submitting…";
+  try{ await gx("POST",SITEP,{fields:fields}); }
+  catch(e){ E("sub").disabled=false; msg.className="sm err"; msg.textContent="Not submitted: "+e.message; return; }
+  ctx.co=VAL.Company; try{localStorage.setItem("bcsf_ctx",JSON.stringify(ctx));}catch(e){}
+  A.innerHTML='<div class="card"><h2 class="ok">&#10003; Submitted</h2><p>Your '+esc(d.name)+' for job '+esc(jobLabel())+' was received. A copy is being emailed to <b>'+esc(acct.username)+'</b>, and Bassett Construction has its copy.</p><button class="btn" id="hm">Back to forms</button></div>';
+  E("hm").onclick=function(){ start(); };
+}
+})();
+</script>
+</body>
+</html>

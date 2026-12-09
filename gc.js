@@ -108,6 +108,17 @@ var M = GC.modules = {
    { n: "Phone", t: "T" }, { n: "SignInAs", l: "Signing in as", t: "C", o: ["Sub foreman", "Visitor", "Inspector", "Delivery"] }, { n: "Headcount", l: "Crew on site today", t: "N" }, { n: "WorkToday", l: "Work today", t: "T" },
    { n: "TimeIn", l: "In", t: "T" }, { n: "TimeOut", l: "Out", t: "T" }, { n: "Orientation", l: "Site orientation done", t: "C", o: ["Yes", "No"] }, { n: "Source", t: "T" }],
   cols: ["VisitDate", "PersonName", "Company", "SignInAs", "Headcount", "TimeIn", "TimeOut"], sort: "-VisitDate" },
+ subaccess: { title: "Sub Forms Access", list: "Sub Form Access", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "subaccess",
+  blurb: "Add a sub's email to a job so they can fill out Bassett's safety & QC forms. They sign in with a one-time email code and only ever see their own forms.",
+  fields: [{ n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "JobName", t: "T", hide: 1 }, { n: "Company", t: "sub" }, { n: "Email", t: "T", req: 1 },
+   { n: "Active", t: "T" }, { n: "Status", t: "T" }, { n: "StatusDetail", t: "M", hide: 1 }, { n: "GuestId", t: "T", hide: 1 }, { n: "GuestUPN", t: "T", hide: 1 }, { n: "AddedBy", t: "T", hide: 1 }, { n: "Notes", t: "M" }],
+  cols: ["Company", "Email", "Status"] },
+ subforms: { title: "Sub Safety & QC Forms", list: "Sub Form Records", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "subrecords",
+  blurb: "Hot work, firestop, equipment, permits, JHAs and pre-pour checklists submitted by subs. Click one to see the full copy and photos.",
+  fields: [{ n: "JobNo", l: "Job", t: "job", idx: 1 }, { n: "FormDate", l: "Date", t: "T" }, { n: "FormName", l: "Form", t: "T" }, { n: "Company", t: "T" }, { n: "CompletedBy", l: "Completed by", t: "T" },
+   { n: "SubmittedEmail", l: "Signed in as", t: "T" }, { n: "Authorized", l: "On access list", t: "T" }, { n: "FormType", t: "T", hide: 1 }, { n: "JobName", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 },
+   { n: "Photo1", t: "M", hide: 1 }, { n: "Photo2", t: "M", hide: 1 }, { n: "Photo3", t: "M", hide: 1 }, { n: "Photo4", t: "M", hide: 1 }],
+  cols: ["FormDate", "JobNo", "FormName", "Company", "CompletedBy", "Authorized"], sort: "-FormDate", filters: ["JobNo", "FormName", "Company"], chip: { No: "red" } },
  subs: { title: "Subcontractors", list: "Subcontractors", group: "Office", who: ["owner", "admin", "pm", "super"],
   blurb: "Directory with insurance tracking. Expired or expiring in 30 days shows red.",
   fields: [
@@ -367,7 +378,7 @@ function scoped(k, rs) {
   if (S.role === "sub") rs = rs.filter(function (r) { var me = S.me.company; return r.AssignedSub === me || r.Sub === me || String(r.SharedWith || "").indexOf(me) >= 0; });
   return rs;
 }
-function addBtn(m, text) { if (S.role === "sub" || !m.list) return ""; return '<button class="btn" id="gc-add">' + (text || "+ New") + "</button>"; }
+function addBtn(m, text) { if (S.role === "sub" || !m.list || m.custom === "subrecords") return ""; return '<button class="btn" id="gc-add">' + (text || "+ New") + "</button>"; }
 function wireAdd(m) { var b = E("gc-add"); if (b) b.onclick = function () { go(m.key, "form", null); }; }
 
 function listView(m, opts) {
@@ -840,6 +851,72 @@ function patchField(k, rec, n, v) {
   rec[n] = val; if (S.demo) return Promise.resolve(rec);
   var o = {}; o[n] = val; return gx("PATCH", "sites/" + APP.site + "/lists/" + encodeURIComponent(listTitle(k)) + "/items/" + rec.id + "/fields", o).then(function () { return rec; });
 }
+
+/* ---------- sub forms access (per job) ---------- */
+var SUBFORMS_URL = "https://portal.bassettconstruction.net/subforms.html", INVITE_SCOPE = ["https://graph.microsoft.com/User.Invite.All"];
+async function inviteGuest(email) {
+  if (S.demo || APP.emailRe.test(email)) return { id: "", upn: email };
+  var acct = MSAL.getActiveAccount() || MSAL.getAllAccounts()[0], t;
+  try { t = await MSAL.acquireTokenSilent({ scopes: INVITE_SCOPE, account: acct }); } catch (e) { t = await MSAL.acquireTokenPopup({ scopes: INVITE_SCOPE, account: acct }); }
+  var r = await fetch(G + "invitations", { method: "POST", headers: { Authorization: "Bearer " + t.accessToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ invitedUserEmailAddress: email, inviteRedirectUrl: SUBFORMS_URL, sendInvitationMessage: false }) });
+  var j = await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error((j.error && j.error.message) || ("HTTP " + r.status));
+  return { id: j.invitedUser && j.invitedUser.id || "", upn: email.replace("@", "_") + "#EXT#@bassettconstruction.onmicrosoft.com" };
+}
+VIEWS.subaccess = function (m) {
+  var all = S.data.subaccess || [], job = S.job;
+  var chip = function (r) { var st = r.Active === "No" ? (r.Status === "Removed" ? "Removed" : "Removing…") : (r.Status || "Pending"); return '<span class="chip ' + ({ Active: "green", Removed: "", Error: "red" }[st] || "amber") + '">' + esc(st === "Active" ? "Has access" : st) + "</span>"; };
+  E("gc-act").innerHTML = "";
+  if (!job) {
+    var act = all.filter(function (r) { return r.Active !== "No"; }).sort(by("JobNo"));
+    E("gc-body").innerHTML = '<div class="card"><p><b>Pick a job at the top</b> to add or remove sub emails for it.</p></div>' +
+      '<div class="scroll"><table class="t"><thead><tr><th>Job</th><th>Company</th><th>Email</th><th>Status</th></tr></thead><tbody>' +
+      (act.length ? act.map(function (r) { return "<tr><td>" + esc(r.JobNo) + "</td><td>" + esc(r.Company) + "</td><td>" + esc(r.Email) + "</td><td>" + chip(r) + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="mut empty">No subs have form access yet.</td></tr>') + "</tbody></table></div>";
+    return;
+  }
+  var rs = all.filter(function (r) { return r.JobNo === job; }).sort(function (a, b) { return (a.Active === "No") - (b.Active === "No") || String(a.Company).localeCompare(String(b.Company)); });
+  var subs = (S.data.subs || []).slice().sort(by("Company"));
+  E("gc-body").innerHTML = '<div class="card"><h2 class="h2">Add a sub to ' + esc(job + " · " + jobName(job)) + '</h2><div class="flt">' +
+    '<select id="sa-co"><option value="">Company…</option>' + subs.map(function (s) { return '<option value="' + esc(s.Company) + '">' + esc(s.Company) + "</option>"; }).join("") + '<option value="__other">Other (type it)</option></select>' +
+    '<input id="sa-other" placeholder="Company name" style="display:none"><input id="sa-em" type="email" placeholder="their email address" style="min-width:240px">' +
+    '<button class="btn" id="sa-add">Add &amp; send invite</button><span id="sa-msg" class="mut"></span></div>' +
+    '<p class="mut sm">They get an email from reports@ with a link to this job\'s forms. The link only works for the email you enter here — forwarding it doesn\'t give anyone else access. Remove them any time and they\'re locked out.</p></div>' +
+    '<div class="scroll"><table class="t"><thead><tr><th>Company</th><th>Email</th><th>Status</th><th>Added by</th><th></th></tr></thead><tbody>' +
+    (rs.length ? rs.map(function (r) {
+      return '<tr><td>' + esc(r.Company) + "</td><td>" + esc(r.Email) + "</td><td>" + chip(r) + (r.Status === "Error" && r.StatusDetail ? '<br><span class="sm err">' + esc(r.StatusDetail) + "</span>" : "") + '</td><td class="sm">' + esc(r.AddedBy || "") + '</td><td class="nw">' +
+        (r.Active !== "No" ? '<button class="btn ghost sm" data-re="' + esc(r.id) + '">Resend email</button> <button class="btn ghost sm" data-rm="' + esc(r.id) + '">Remove</button>' : '<button class="btn ghost sm" data-on="' + esc(r.id) + '">Give access again</button>') + "</td></tr>"; }).join("")
+      : '<tr><td colspan="5" class="mut empty">No subs added to this job yet.</td></tr>') + "</tbody></table></div>";
+  E("sa-co").onchange = function () { E("sa-other").style.display = this.value === "__other" ? "" : "none"; var s = subs.find(function (x) { return x.Company === E("sa-co").value; }); if (s && s.Email && !E("sa-em").value) E("sa-em").value = s.Email; };
+  var msg = E("sa-msg");
+  E("sa-add").onclick = async function () {
+    var co = E("sa-co").value === "__other" ? E("sa-other").value.trim() : E("sa-co").value, em = E("sa-em").value.trim().toLowerCase();
+    if (!co || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msg.className = "err"; msg.textContent = "Pick the company and enter a valid email."; return; }
+    var dup = rs.find(function (r) { return String(r.Email).toLowerCase() === em; });
+    if (dup && dup.Active !== "No") { msg.className = "err"; msg.textContent = em + " already has access on this job."; return; }
+    this.disabled = true; msg.className = "mut"; msg.textContent = "Adding…";
+    try {
+      var g = await inviteGuest(em);
+      var rec = dup || {}; Object.assign(rec, { JobNo: job, JobName: jobName(job), Company: co, Email: em, GuestId: g.id, GuestUPN: g.upn, Active: "Yes", Status: "Pending", StatusDetail: "", AddedBy: S.me.name });
+      await store.save("subaccess", rec); VIEWS.subaccess(m); var mm = E("sa-msg"); mm.className = "ok"; mm.textContent = "Added. The invite email goes out within a few minutes.";
+    } catch (e) { this.disabled = false; msg.className = "err"; msg.textContent = "Not added: " + e.message; }
+  };
+  var set = function (id, ch) { var r = all.find(function (x) { return String(x.id) === id; }); Object.assign(r, ch); return store.save("subaccess", r).then(function () { VIEWS.subaccess(m); }).catch(function (e) { alert("Not saved: " + e.message); }); };
+  ROOT.querySelectorAll("[data-rm]").forEach(function (b) { b.onclick = function () { if (confirm("Remove this person's access to Bassett forms on this job?")) set(b.getAttribute("data-rm"), { Active: "No", Status: "Removing" }); }; });
+  ROOT.querySelectorAll("[data-on]").forEach(function (b) { b.onclick = function () { set(b.getAttribute("data-on"), { Active: "Yes", Status: "Pending", AddedBy: S.me.name }); }; });
+  ROOT.querySelectorAll("[data-re]").forEach(function (b) { b.onclick = function () { set(b.getAttribute("data-re"), { Status: "Resend" }); }; });
+};
+VIEWS.subrecords = function (m) { listView(m); };
+VIEWS.subrecordsDetail = function (m, r) {
+  var ph = [1, 2, 3, 4].map(function (i) { return r["Photo" + i]; }).filter(function (p) { return /^data:image\//.test(p || ""); });
+  E("gc-act").innerHTML = '<button class="btn ghost" id="sr-back">&larr; All forms</button>';
+  E("gc-body").innerHTML = (r.Authorized === "No" ? '<p class="err"><b>Heads up:</b> this was submitted by an email that isn\'t on this job\'s access list.</p>' : "") +
+    '<iframe id="sr-f" sandbox="" style="width:100%;height:70vh;border:1px solid #e4e7ec;border-radius:10px;background:#fff"></iframe>' +
+    (ph.length ? '<h2 class="h2">Photos</h2><div class="ph">' + ph.map(function (p) { return '<a href="' + p + '" download="photo.jpg"><img src="' + p + '" alt="" style="max-width:220px;border-radius:8px;margin:4px"></a>'; }).join("") + "</div>" : "");
+  E("sr-f").srcdoc = r.ReportHTML || "<p>No copy saved.</p>";
+  E("sr-back").onclick = function () { go(m.key); };
+};
+
 VIEWS.jobs = function (m) {
   var all = (S.data.jobs || []).slice().sort(by("JobNo")), showAll = S.filter.jobsAll === "1";
   var rs = all.filter(function (j) { return (showAll || j.Active !== "No") && (!S.q || JSON.stringify(j).toLowerCase().indexOf(S.q.toLowerCase()) >= 0); });
@@ -953,7 +1030,7 @@ async function realSignIn() {
   else if (e && e.PM === "Yes") S.role = "pm";
   else if (e && e.Admin === "Yes") S.role = "admin";
   else if (e && e.Foreman === "Yes") S.role = "super";
-  else if (!APP.emailRe.test(email)) { var subs = await store.load("subs").catch(function () { return []; }); var s = subs.find(function (x) { return String(x.Email || "").toLowerCase() === email; }); if (!s) throw new Error("This sign-in isn't set up for the portal yet. Ask your Bassett superintendent."); S.role = "sub"; S.me.company = s.Company; }
+  else if (!APP.emailRe.test(email)) { location.replace("/subforms.html"); return false; } /* outside (guest) accounts only ever get the sub forms page */
   else S.role = "super";
   if (e) S.me.name = e.EmployeeName;
   return true;
