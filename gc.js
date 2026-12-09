@@ -348,7 +348,7 @@ function shell() {
   var jobs = (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; });
   return '<div class="gc">' +
     '<header class="gh"><div class="gw"><img src="' + (GC.logo || "logo.png") + '" alt="Bassett Construction"><div class="who">' +
-    (S.demo ? '<label>Viewing as <select id="gc-role">' + Object.keys(ROLE_LABEL).map(function (r) { return '<option value="' + r + '"' + (r === S.role ? " selected" : "") + ">" + ROLE_LABEL[r] + "</option>"; }).join("") + "</select></label>" : esc(S.me.name) + " · " + ROLE_LABEL[S.role]) +
+    (S.demo ? '<label>Viewing as <select id="gc-role">' + Object.keys(ROLE_LABEL).map(function (r) { return '<option value="' + r + '"' + (r === S.role ? " selected" : "") + ">" + ROLE_LABEL[r] + "</option>"; }).join("") + "</select></label>" : esc(S.me.name) + " · " + ROLE_LABEL[S.role] + (APP.switchAccount ? ' · <a href="#" id="gc-switch" style="color:inherit">Switch account</a>' : "")) +
     '</div></div></header><nav class="gn"><div class="gw">' + nav + "</div></nav>" +
     '<div class="gw gb"><div class="bar1"><label>Job <select id="gc-job"><option value="">All jobs</option>' + jobs.map(function (j) { return '<option value="' + esc(j.JobNo) + '"' + (j.JobNo === S.job ? " selected" : "") + ">" + esc(j.JobNo + " " + j.JobName) + "</option>"; }).join("") + "</select></label>" +
     (S.demo ? '<span class="demo">Sample data · changes stay in this browser · <button class="lnk" id="gc-reset">reset</button></span>' : "") + '</div><main id="gc-main"></main></div></div>';
@@ -360,6 +360,7 @@ function render() {
   ROOT.querySelectorAll("[data-go]").forEach(function (b) { b.onclick = function () { go(b.getAttribute("data-go")); }; });
   E("gc-job").onchange = function () { S.job = this.value; render(); };
   if (E("gc-role")) E("gc-role").onchange = function () { S.role = this.value; S.me = DEMO_ME[S.role]; S.view = "list"; render(); };
+  if (E("gc-switch")) E("gc-switch").onclick = function (e) { e.preventDefault(); APP.switchAccount(); };
   if (E("gc-reset")) E("gc-reset").onclick = function () { S.data = {}; seed(); boot(); };
   main.innerHTML = '<div class="mh"><div><h1>' + esc(m.title) + '</h1><p class="mut">' + esc(m.blurb || "") + '</p></div><div id="gc-act"></div></div><div id="gc-body"><p class="mut">Loading…</p></div>';
   var need = ["jobs", "subs", "employees"].concat(m.list ? [S.mod] : [], S.mod === "gcdaily" ? ["gate"] : [], m.needs || []);
@@ -1195,7 +1196,10 @@ async function realSignIn() {
   MSAL = new msal.PublicClientApplication({ auth: { clientId: APP.clientId, authority: "https://login.microsoftonline.com/" + APP.tenantId, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: "localStorage" } });
   try { await MSAL.handleRedirectPromise(); } catch (e) {}
   var acct = MSAL.getAllAccounts()[0];
-  if (!acct) { MSAL.loginRedirect({ scopes: SCOPES }); return false; }
+  if (!acct) {
+    if (APP.otherAccount && APP.otherAccount()) { ROOT.innerHTML = '<div class="gc"><div class="card" style="max-width:560px;margin:40px auto"><h2 class="h2" style="margin-top:0">Sign in with your Bassett account</h2><p class="mut">This browser is signed in to Microsoft as <b>' + esc(APP.otherAccount()) + '</b>, which isn\'t a Bassett account.</p><p><button class="btn" id="gc-sw">Sign in with your Bassett account</button></p><p class="mut"><a href="/subforms.html">Subcontractor? Go to the sub forms page</a></p></div></div>'; ROOT.querySelector("#gc-sw").onclick = function () { APP.switchAccount(); }; return false; }
+    MSAL.loginRedirect({ scopes: SCOPES }); return false;
+  }
   MSAL.setActiveAccount(acct);
   try { TOK = (await MSAL.acquireTokenSilent({ scopes: SCOPES, account: acct })).accessToken; } catch (e) { MSAL.acquireTokenRedirect({ scopes: SCOPES, account: acct }); return false; }
   var email = (acct.username || "").toLowerCase();
