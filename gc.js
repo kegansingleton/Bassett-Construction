@@ -50,7 +50,7 @@ var M = GC.modules = {
    { n: "SubmittedByEmail", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 }],
   cols: ["ReportDate", "JobNo", "Superintendent", "Weather", "_crew", "_delays"], sort: "-ReportDate" },
  punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "punch",
-  blurb: "Assign an item to a sub and it shows up on their Bassett forms page within a few minutes (only theirs, plus anything you list under \"Also shared with\"). They mark it done with a photo. Items needing approval wait for the super; set Status to Rejected to send one back.",
+  blurb: "Assign an item to a sub and it shows up on their Bassett forms page within a few minutes (only theirs, plus anything you list under \"Also shared with\"). Add photos to show the problem, or use Import list to load an Excel, CSV or PDF punch list. They mark it done with a photo. Items needing approval wait for the super; set Status to Rejected to send one back.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "ItemNo", l: "Item #", t: "N" }, { n: "Location", t: "T", req: 1 }, { n: "Description", t: "M", req: 1 },
    { n: "Trade", t: "C", o: TRADES }, { n: "AssignedSub", l: "Assigned to", t: "sub", idx: 1 }, { n: "SharedWith", l: "Also shared with", t: "T" },
@@ -630,7 +630,184 @@ VIEWS.punch = function (m) {
   var top = kpi([{ v: c("Open"), l: "Open", c: "red" }, { v: c("Ready for review"), l: "Ready for review", c: "amber" }, { v: c("Closed"), l: "Closed" }]) +
     (S.role === "sub" ? '<p class="note">Signed in as <b>' + esc(S.me.company) + "</b>. You only see items assigned to or shared with you. Open one, add a photo and note, and mark it ready.</p>" : "");
   listView(m, { top: top });
+  if (S.role !== "sub") {
+    E("gc-act").insertAdjacentHTML("beforeend", ' <label class="btn ghost" style="cursor:pointer" title="Excel, CSV or PDF punch list">&#128229; Import list<input type="file" id="pi-file" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv" hidden></label>');
+    E("pi-file").onchange = function () { if (this.files[0]) piStart(m, this.files[0]); };
+  }
 };
+/* ---------- Punch list import: Excel / CSV / PDF -> preview -> create items ---------- */
+var CDN = "https://cdnjs.cloudflare.com/ajax/libs/";
+function loadLib(test, src) {
+  return test() ? Promise.resolve() : new Promise(function (ok, no) {
+    var sc = document.createElement("script"); sc.src = src; sc.onload = ok;
+    sc.onerror = function () { no(new Error("The file reader did not load. Check the connection and try again.")); }; document.head.appendChild(sc);
+  });
+}
+var PI_COLS = [
+  ["ItemNo", /^(item|no\.?|num|number|#|item ?(#|no\.?|num|number)|position|ref\.?|id|markup ?#)$/i],
+  ["Title", /^(title|subject|item name)$/i],
+  ["Description", /description|comment|deficien|issue|punch ?item|contents|^notes?$|remarks?|^work ?required/i],
+  ["Location", /location|room|area|space|level|floor|grid|page ?label|sheet|^page$/i],
+  ["Trade", /trade|discipline|division|csi/i],
+  ["AssignedSub", /assign|responsib|contractor|company|^subcontractor|^sub$|ball ?in ?court/i],
+  ["Due", /due|required ?by|target ?date/i]
+];
+function piMapHeader(hdr) {
+  var map = {}, used = {};
+  PI_COLS.forEach(function (pc) {
+    hdr.forEach(function (h, i) { h = String(h == null ? "" : h).trim(); if (h && map[pc[0]] == null && !used[i] && pc[1].test(h)) { map[pc[0]] = i; used[i] = 1; } });
+  });
+  return map;
+}
+function piClean(s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); }
+function piDate(v) {
+  if (!v) return ""; if (v instanceof Date && !isNaN(v)) return iso(v);
+  var s = String(v).trim(); if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if (m) { var y = +m[3]; if (y < 100) y += 2000; return y + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2); }
+  var d = new Date(s); return isNaN(d) ? "" : iso(d);
+}
+function piTrade(v) { v = piClean(v).toLowerCase(); if (!v) return ""; var t = TRADES.find(function (x) { return x.toLowerCase() === v; }) || TRADES.find(function (x) { var a = x.toLowerCase(); return a.indexOf(v) >= 0 || v.indexOf(a.split(/[ &]/)[0]) >= 0; }); return t || ""; }
+function piNorm(s) { return String(s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]/g, " ").replace(/\b(inc|llc|co|corp|company|ltd|the|of)\b/g, " ").replace(/\s+/g, " ").trim(); }
+function piSub(v) {
+  var n = piNorm(v); if (!n) return "";
+  var subs = (S.data.subs || []).map(function (s) { return s.Company; }).filter(Boolean);
+  return subs.find(function (c) { return piNorm(c) === n; }) || subs.find(function (c) { var x = piNorm(c); return x && (x.indexOf(n) >= 0 || n.indexOf(x) >= 0); }) || "";
+}
+/* Rows (arrays of cells) from a spreadsheet or a PDF table -> items */
+function piFromRows(rows) {
+  var best = -1, bestScore = 0, map = null;
+  for (var r = 0; r < Math.min(rows.length, 25); r++) {
+    var mp = piMapHeader(rows[r]), sc = Object.keys(mp).length + ((mp.Description != null || mp.Title != null) ? 2 : -9);
+    if (sc > bestScore) { bestScore = sc; best = r; map = mp; }
+  }
+  if (best < 0 || bestScore < 3) return null;
+  var out = [];
+  rows.slice(best + 1).forEach(function (row) {
+    var g = function (k) { return map[k] == null ? "" : piClean(row[map[k]]); };
+    var t = g("Title"), d = g("Description"), desc = t && d && t !== d ? t + " — " + d : (d || t);
+    if (!desc) return;
+    out.push({ ItemNo: g("ItemNo").replace(/^#/, ""), Location: g("Location"), Description: desc, Trade: piTrade(g("Trade")), SubText: g("AssignedSub"), Due: piDate(map.Due == null ? "" : row[map.Due]) });
+  });
+  return { items: out, how: "Matched columns: " + Object.keys(map).map(function (k) { return k === "AssignedSub" ? "Assigned to" : k === "ItemNo" ? "Item #" : k; }).join(", ") };
+}
+async function piExcel(buf) {
+  await loadLib(function () { return window.XLSX; }, CDN + "xlsx/0.18.5/xlsx.full.min.js");
+  var wb = XLSX.read(buf, { type: "array", cellDates: true }), best = null;
+  wb.SheetNames.forEach(function (n) {
+    var rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: "" }).filter(function (r) { return r.some(function (c) { return String(c).trim(); }); });
+    var res = piFromRows(rows); if (res && (!best || res.items.length > best.items.length)) { best = res; best.how += " (sheet “" + n + "”)"; }
+  });
+  if (!best) throw new Error("Couldn't find a header row with a Description, Comments or Title column. Add one, or type the items with + New.");
+  return best;
+}
+var PI_LOC = /^(room|rm\.?|level|lvl|floor|flr|area|corridor|hall|stair|roof|unit|bldg|building|mech(anical)?|elec(trical)?|restroom|toilet|office|lobby|exterior|interior|site|kitchen|break ?room|storage|janitor|vestibule|entry|garage|basement|attic|penthouse|suite|space)\b/i;
+async function piPdf(buf) {
+  await loadLib(function () { return window.pdfjsLib; }, CDN + "pdf.js/3.11.174/pdf.min.js");
+  pdfjsLib.GlobalWorkerOptions.workerSrc = CDN + "pdf.js/3.11.174/pdf.worker.min.js";
+  var doc = await pdfjsLib.getDocument({ data: buf }).promise, labels = null;
+  try { labels = await doc.getPageLabels(); } catch (e) {}
+  var pages = [], notes = [];
+  for (var p = 1; p <= doc.numPages; p++) {
+    var page = await doc.getPage(p), tc = await page.getTextContent(), byY = [];
+    tc.items.forEach(function (it) {
+      if (!it.str || !it.str.trim()) return; var y = it.transform[5], x = it.transform[4];
+      var L = byY.find(function (l) { return Math.abs(l.y - y) < 3; }); if (!L) { L = { y: y, parts: [] }; byY.push(L); } L.parts.push({ x: x, w: it.width || 0, s: it.str });
+    });
+    byY.sort(function (a, b) { return b.y - a.y; });
+    pages.push(byY.map(function (l) { l.parts.sort(function (a, b) { return a.x - b.x; }); var s = "", end = null; l.parts.forEach(function (q) { s += (end == null ? "" : (q.x - end > 14 ? "\t" : (q.x - end > 1.5 ? " " : ""))) + q.s; end = q.x + q.w; }); return s.replace(/ +/g, " ").trim(); }));
+    /* Bluebeam / Acrobat markups: each comment with text becomes an item, located by sheet */
+    (await page.getAnnotations()).forEach(function (a) {
+      if (/^(Link|Widget|Popup)$/.test(a.subtype)) return;
+      var c = piClean((a.contentsObj && a.contentsObj.str) || a.contents || ""); if (!c) return;
+      notes.push({ ItemNo: "", Location: (labels && labels[p - 1]) || ("Page " + p), Description: c, Trade: "", SubText: "", Due: "" });
+    });
+  }
+  if (notes.length >= 2) return { items: notes, how: "Read " + notes.length + " markup comments from the drawing set (location = sheet)" };
+  /* Table-style PDF (Procore / Bluebeam summary / spreadsheet printed to PDF) */
+  var all = [].concat.apply([], pages);
+  var tab = piFromRows(all.map(function (l) { return l.split("\t"); }));
+  if (tab && tab.items.length >= 2) { tab.how = "Read as a table. " + tab.how; return tab; }
+  /* Typed list: numbered items, section headings as locations */
+  var count = {}; pages.forEach(function (pg) { var seen = {}; pg.forEach(function (l) { if (!seen[l]) { seen[l] = 1; count[l] = (count[l] || 0) + 1; } }); });
+  var rep = function (l) { return pages.length > 2 && count[l] >= Math.ceil(pages.length * 0.6); };
+  var items = [], cur = null, loc = "";
+  all.forEach(function (raw) {
+    var l = raw.replace(/\t/g, " ").trim();
+    if (!l || rep(raw) || /^page \d+( of \d+)?$/i.test(l) || /^\d+$/.test(l)) return;
+    var m = l.match(/^(?:item\s*)?#?\s*(\d{1,4}(?:\.\d{1,3})?)[.):\-]?\s+(.*\S)$/i);
+    if (m && !/^\d{1,4}\s*(x|\/|'|"|ft|in)\b/i.test(l.slice(m[1].length).trim())) { cur = { ItemNo: m[1], Location: loc, Description: m[2], Trade: "", SubText: "", Due: "" }; items.push(cur); return; }
+    if (l.length <= 60 && (/:$/.test(l) || (/[A-Z]/.test(l) && l === l.toUpperCase() && l.length > 3) || PI_LOC.test(l)) && !/[.;,]$/.test(l)) { loc = l.replace(/:$/, "").trim(); cur = null; return; }
+    if (cur) cur.Description += " " + l;
+  });
+  items.forEach(function (it) {
+    it.Description = piClean(it.Description);
+    if (!it.Location) { var mm = it.Description.match(/^([^\-–:]{2,32})\s*[\-–:]\s+(.{4,})$/); if (mm && (PI_LOC.test(mm[1]) || /\d/.test(mm[1]))) { it.Location = mm[1].trim(); it.Description = mm[2].trim(); } }
+    var t = TRADES.find(function (x) { return new RegExp("\\b" + x.split(/[ &]/)[0].replace(/ing$/, ""), "i").test(it.Description); }); if (t) it.Trade = t;
+  });
+  if (!items.length) throw new Error("Couldn't find numbered items or markups in this PDF. If it's a scan (a picture of paper), type the items with + New, or ask for the list in Excel.");
+  return { items: items, how: "Read " + items.length + " numbered items" + (items.some(function (i) { return i.Location; }) ? "; headings used as locations" : "") + ". Check the wording below." };
+}
+function piStart(m, file) {
+  E("gc-body").innerHTML = '<div class="card"><p class="mut">Reading ' + esc(file.name) + "…</p></div>";
+  file.arrayBuffer().then(function (buf) { return /\.pdf$/i.test(file.name) || file.type === "application/pdf" ? piPdf(buf) : piExcel(buf); })
+    .then(function (res) {
+      res.items.forEach(function (it) { it.AssignedSub = piSub(it.SubText); it.on = true; it.files = []; });
+      piPreview(m, file.name, res);
+    })
+    .catch(function (e) { E("gc-body").innerHTML = '<div class="card"><p class="err"><b>Couldn\'t import ' + esc(file.name) + ":</b> " + esc(e.message) + '</p><button class="btn ghost" id="pi-x">Back to punch list</button></div>'; E("pi-x").onclick = function () { render(); }; });
+}
+function piPreview(m, name, res) {
+  var it = res.items, jobs = (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; }).sort(by("JobNo"));
+  var subs = (S.data.subs || []).map(function (s) { return s.Company; }).filter(Boolean).sort();
+  var subSel = function (v, attr) { return "<select " + attr + '><option value="">' + (attr.indexOf("pi-all") >= 0 ? "Assign all to…" : "—") + "</option>" + subs.map(function (c) { return "<option" + (c === v ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>"; };
+  var tradeSel = function (v, i) { return '<select data-i="' + i + '" data-k="Trade"><option value="">—</option>' + TRADES.map(function (t) { return "<option" + (t === v ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("") + "</select>"; };
+  E("gc-act").innerHTML = "";
+  E("gc-body").innerHTML = '<div class="card"><h2 class="h2" style="margin-top:0">Import punch list: ' + esc(name) + "</h2>" +
+    '<p class="mut">' + it.length + " item(s) found. " + esc(res.how) + " Nothing is saved until you click Create. Uncheck anything you don't want, fix the wording, pick who each goes to, and add photos if you have them.</p>" +
+    '<div class="flt"><select id="pi-job"><option value="">Job…</option>' + jobs.map(function (j) { return '<option value="' + esc(j.JobNo) + '"' + (j.JobNo === S.job ? " selected" : "") + ">" + esc(j.JobNo + " " + j.JobName) + "</option>"; }).join("") + "</select>" +
+    subSel("", 'id="pi-all"') + '<span class="mut" style="align-self:center">Due for all</span><input type="date" id="pi-due" style="flex:0 0 170px"></div>' +
+    '<div class="scroll"><table class="t pi"><thead><tr><th><input type="checkbox" id="pi-ck" checked aria-label="Select all"></th><th>Item #</th><th>Location</th><th style="min-width:260px">Description</th><th>Trade</th><th>Assigned to</th><th>Due</th><th>Photos</th></tr></thead><tbody>' +
+    it.map(function (r, i) {
+      return '<tr><td><input type="checkbox" data-on="' + i + '" checked></td>' +
+        '<td><input data-i="' + i + '" data-k="ItemNo" value="' + esc(r.ItemNo) + '" style="width:64px"></td>' +
+        '<td><input data-i="' + i + '" data-k="Location" placeholder="Location" value="' + esc(r.Location) + '" style="min-width:120px"></td>' +
+        '<td data-l="Description"><textarea data-i="' + i + '" data-k="Description" rows="2" style="width:100%">' + esc(r.Description) + "</textarea>" + (r.SubText && !r.AssignedSub ? '<div class="mut" style="font-size:12px">File says: ' + esc(r.SubText) + " (not in the sub directory)</div>" : "") + "</td>" +
+        "<td data-l=\"Trade\">" + tradeSel(r.Trade, i) + "</td><td data-l=\"Assigned to\">" + subSel(r.AssignedSub, 'data-i="' + i + '" data-k="AssignedSub"') + "</td>" +
+        '<td data-l="Due"><input type="date" data-i="' + i + '" data-k="Due" value="' + esc(r.Due) + '"></td>' +
+        '<td data-l="Photos" style="white-space:nowrap"><label class="btn ghost sm" style="cursor:pointer">&#128247; Add<input type="file" accept="image/*" multiple hidden data-ph="' + i + '"></label> <span class="mut" data-phn="' + i + '"></span></td></tr>';
+    }).join("") + "</tbody></table></div>" +
+    '<p style="margin-top:12px"><button class="btn" id="pi-go">Create ' + it.length + ' punch items</button> <button class="btn ghost" id="pi-x">Cancel</button> <span id="pi-msg" class="mut"></span></p></div>';
+  var cnt = function () { var n = it.filter(function (r) { return r.on; }).length; E("pi-go").textContent = "Create " + n + " punch item" + (n === 1 ? "" : "s"); };
+  ROOT.querySelectorAll("[data-k]").forEach(function (el) { el.oninput = el.onchange = function () { it[+el.getAttribute("data-i")][el.getAttribute("data-k")] = el.value; }; });
+  ROOT.querySelectorAll("[data-on]").forEach(function (el) { el.onchange = function () { it[+el.getAttribute("data-on")].on = el.checked; cnt(); }; });
+  E("pi-ck").onchange = function () { var v = this.checked; it.forEach(function (r) { r.on = v; }); ROOT.querySelectorAll("[data-on]").forEach(function (el) { el.checked = v; }); cnt(); };
+  E("pi-all").onchange = function () { var v = this.value; if (!v) return; it.forEach(function (r) { r.AssignedSub = v; }); ROOT.querySelectorAll('[data-k="AssignedSub"]').forEach(function (el) { el.value = v; }); };
+  E("pi-due").onchange = function () { var v = this.value; it.forEach(function (r) { r.Due = v; }); ROOT.querySelectorAll('[data-k="Due"]').forEach(function (el) { el.value = v; }); };
+  ROOT.querySelectorAll("[data-ph]").forEach(function (el) { el.onchange = function () { var i = +el.getAttribute("data-ph"); it[i].files = it[i].files.concat([].slice.call(el.files)); ROOT.querySelector('[data-phn="' + i + '"]').textContent = it[i].files.length + " photo" + (it[i].files.length === 1 ? "" : "s"); }; });
+  E("pi-x").onclick = function () { render(); };
+  E("pi-go").onclick = async function () {
+    var job = E("pi-job").value, msg = E("pi-msg"), go = it.filter(function (r) { return r.on && piClean(r.Description); });
+    if (!job) { msg.className = "err"; msg.textContent = "Pick the job first."; return; }
+    if (!go.length) { msg.className = "err"; msg.textContent = "Nothing checked."; return; }
+    var have = (S.data.punch || []).filter(function (p) { return p.JobNo === job; }), next = have.reduce(function (mx, p) { return Math.max(mx, parseInt(p.ItemNo, 10) || 0); }, 0);
+    var taken = {}; have.forEach(function (p) { taken[String(p.ItemNo)] = 1; });
+    var clash = go.some(function (r) { return r.ItemNo && taken[String(r.ItemNo)]; });
+    if (clash) go.forEach(function (r) { if (r.ItemNo) { r.Description = "[List #" + r.ItemNo + "] " + piClean(r.Description); r.ItemNo = ""; } });
+    this.disabled = true; E("pi-x").disabled = true; msg.className = "mut"; var done = 0;
+    try {
+      for (var k = 0; k < go.length; k++) {
+        var r = go[k], photos = [];
+        msg.textContent = "Saving " + (k + 1) + " of " + go.length + "…";
+        for (var f = 0; f < r.files.length; f++) photos.push(await store.upload("punch", r.files[f]));
+        await store.save("punch", { JobNo: job, ItemNo: r.ItemNo && !isNaN(+r.ItemNo) ? r.ItemNo : String(++next), Location: piClean(r.Location), Description: piClean(r.Description), Trade: r.Trade || "", AssignedSub: r.AssignedSub || "", Due: r.Due || "", Status: "Open", SuperApproval: "Yes", Photos: photos });
+        done++;
+      }
+      S.job = job; render();
+      setTimeout(function () { var b = E("gc-body"); if (b) b.insertAdjacentHTML("afterbegin", '<p class="note"><b>' + done + " punch item(s) created.</b>" + (clash ? " Their numbers were already used on this job, so they were numbered after your last item (the list's own number is kept at the start of each description)." : "") + " Items assigned to a sub show up on their page within a few minutes. Open any item to add more photos.</p>"); }, 600);
+    } catch (e) { msg.className = "err"; msg.textContent = "Stopped after " + done + " of " + go.length + ": " + e.message + " (the " + done + " already saved are on the list)."; this.disabled = false; E("pi-x").disabled = false; }
+  };
+}
+
 VIEWS.punchDetail = function (m, r) {
   var canClose = ["owner", "admin", "pm", "super"].indexOf(S.role) >= 0;
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button>' + (S.role !== "sub" ? ' <button class="btn ghost" id="gc-edit">Edit</button>' : "");
