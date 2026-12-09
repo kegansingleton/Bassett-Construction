@@ -1,7 +1,7 @@
 /* Bassett portal service worker — makes the portal installable and quick on weak signal.
    Pages: network first (always the latest when there's signal), saved copy when offline.
    Code libraries: saved copy first. Microsoft sign-in and SharePoint data are NEVER cached. */
-const CACHE = "bassett-v7";
+const CACHE = "bassett-v8";
 const PRECACHE = ["/", "/config.js", "/feedback.js", "/roles.js", "/report.js", "/draft.js", "/vehicle.html", "/fuel.js", "/fleetfuel.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/offline.html", "/absence.html", "/assigntask.html", "/certifications.html", "/closecall.html", "/employees.html", "/fieldfiles.html", "/fleet.html", "/incident.html", "/index.html", "/jobsetup.html", "/library.html", "/lookahead.html", "/lookaheadreview.html", "/mysubmissions.html", "/mytasks.html", "/phasecodes.html", "/portal.html", "/rentals.html", "/tcadmin.html", "/timecard.html", "/toolbox.html", "/training.html", "/transmittal.html", "/bids.html", "/writeup.html", "/jobs.html", "/payroll.html"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, {cache: "reload"})).catch(() => null)))).then(() => self.skipWaiting()));
