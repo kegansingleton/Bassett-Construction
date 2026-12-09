@@ -49,8 +49,8 @@ var M = GC.modules = {
    { n: "WorkSummary", l: "Work summary", t: "M" }, { n: "Photos", t: "P" }, { n: "Notes", t: "M" },
    { n: "SubmittedByEmail", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 }],
   cols: ["ReportDate", "JobNo", "Superintendent", "Weather", "_crew", "_delays"], sort: "-ReportDate" },
- punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "admin", "pm", "super", "sub"], custom: "punch",
-  blurb: "Subs see only their items and need a photo to finish one. Items flagged for approval wait for the super; the rest close when the sub marks them done.",
+ punch: { title: "Punch List", list: "Punch Items", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "punch",
+  blurb: "Assign an item to a sub and it shows up on their Bassett forms page within a few minutes (only theirs, plus anything you list under \"Also shared with\"). They mark it done with a photo. Items needing approval wait for the super; set Status to Rejected to send one back.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "ItemNo", l: "Item #", t: "N" }, { n: "Location", t: "T", req: 1 }, { n: "Description", t: "M", req: 1 },
    { n: "Trade", t: "C", o: TRADES }, { n: "AssignedSub", l: "Assigned to", t: "sub", idx: 1 }, { n: "SharedWith", l: "Also shared with", t: "T" },
@@ -59,7 +59,7 @@ var M = GC.modules = {
    { n: "Photos", t: "P" }, { n: "SubNotes", l: "Sub notes", t: "M" }, { n: "ClosedBy", l: "Closed by", t: "T", ro: 1 }, { n: "ClosedOn", l: "Closed on", t: "D", ro: 1 }],
   cols: ["ItemNo", "Location", "Description", "AssignedSub", "Due", "Status"], sort: "ItemNo", filters: ["JobNo", "AssignedSub", "Status"],
   chip: { Open: "red", "Ready for review": "amber", Closed: "green", Rejected: "grey" } },
- schedule: { title: "Schedule & Progress", list: "Schedule Activities", group: "Field", who: ["owner", "admin", "pm", "super", "sub"], custom: "schedule",
+ schedule: { title: "Schedule & Progress", list: "Schedule Activities", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "schedule",
   blurb: "Activities by trade with % complete, weighted by value. Subs update weekly; the super approves.",
   fields: [
    { n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Activity", t: "T", req: 1 }, { n: "Trade", t: "C", o: TRADES }, { n: "Sub", l: "Performed by", t: "sub" },
@@ -116,9 +116,9 @@ var M = GC.modules = {
  subforms: { title: "Sub Safety & QC Forms", list: "Sub Form Records", group: "Field", who: ["owner", "admin", "pm", "super"], custom: "subrecords",
   blurb: "Hot work, firestop, equipment, permits, JHAs and pre-pour checklists submitted by subs. Click one to see the full copy and photos.",
   fields: [{ n: "JobNo", l: "Job", t: "job", idx: 1 }, { n: "FormDate", l: "Date", t: "T" }, { n: "FormName", l: "Form", t: "T" }, { n: "Company", t: "T" }, { n: "CompletedBy", l: "Completed by", t: "T" },
-   { n: "SubmittedEmail", l: "Signed in as", t: "T" }, { n: "Authorized", l: "On access list", t: "T" }, { n: "FormType", t: "T", hide: 1 }, { n: "JobName", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 },
+   { n: "SubmittedEmail", l: "Signed in as", t: "T" }, { n: "Authorized", l: "On access list", t: "T" }, { n: "Status", t: "T" }, { n: "FormType", t: "T", hide: 1 }, { n: "JobName", t: "T", hide: 1 }, { n: "ReportHTML", t: "M", hide: 1 },
    { n: "Photo1", t: "M", hide: 1 }, { n: "Photo2", t: "M", hide: 1 }, { n: "Photo3", t: "M", hide: 1 }, { n: "Photo4", t: "M", hide: 1 }],
-  cols: ["FormDate", "JobNo", "FormName", "Company", "CompletedBy", "Authorized"], sort: "-FormDate", filters: ["JobNo", "FormName", "Company"], chip: { No: "red" } },
+  cols: ["FormDate", "JobNo", "FormName", "Company", "CompletedBy", "Status", "Authorized"], sort: "-FormDate", filters: ["JobNo", "FormName", "Company", "Status"], chip: { No: "red", Open: "amber", Closed: "green" } },
  subs: { title: "Subcontractors", list: "Subcontractors", group: "Office", who: ["owner", "admin", "pm", "super"],
   blurb: "Directory with insurance tracking. Expired or expiring in 30 days shows red.",
   fields: [
