@@ -55,7 +55,7 @@ tr.hidden{display:none}
 </head>
 <body>
 <div id="gate" class="gate"><div><h1>Payroll Sheet</h1><p>Admins only. Sign in with your Vision account.</p><button id="signin">Sign in with Microsoft</button></div></div>
-<header><div><h1>Payroll Sheet</h1><div class="sub">Timecard Admin &bull; one tab per pay week (Wed–Tue) &bull; colors fill in from timecards, jobs and absence requests</div></div><a href="/tcadmin.html">&larr; Timecard Admin</a></header>
+<header><div><h1>Payroll Sheet</h1><div class="sub">Timecard Admin &bull; one tab per pay week (Mon–Sun) &bull; colors fill in from timecards, jobs and absence requests</div></div><a href="/tcadmin.html">&larr; Timecard Admin</a></header>
 <div class="wrap" id="app" style="display:none">
   <div class="controls">
     <button class="btn" id="prev">&larr; Prev</button><div class="wk" id="wkLabel"></div><button class="btn" id="next">Next &rarr;</button>
@@ -90,7 +90,7 @@ function pad(n){return (n<10?"0":"")+n;}
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
 function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function parseISO(s){var p=String(s).slice(0,10).split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
-function payStart(d){var x=new Date(d);x.setHours(0,0,0,0);return addDays(x,-((x.getDay()-3+7)%7));}
+function payStart(d){var x=new Date(d);x.setHours(0,0,0,0);return addDays(x,-((x.getDay()-1+7)%7));}
 function md(k){var p=k.split("-");return (+p[1])+"/"+(+p[2]);}
 function tabName(ws){var t=addDays(ws,6);return pad(t.getMonth()+1)+"."+pad(t.getDate())+"."+String(t.getFullYear()).slice(2);}
 function yes(v){return v===true||v==="Yes"||v==="true"||v==="1";}
