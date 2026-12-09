@@ -339,7 +339,7 @@ function show(m, f, v, r) {
   if (d.t === "P") return rows(v).length ? rows(v).length + " photo(s)" : "";
   return esc(v);
 }
-function allowed(k) { var m = M[k]; return m.who.indexOf(S.role) >= 0; }
+function allowed(k) { var m = M[k]; return !!m && m.who.indexOf(S.role) >= 0; }
 function shell() {
   var keys = Object.keys(M).filter(allowed), groups = {};
   keys.forEach(function (k) { (groups[M[k].group] = groups[M[k].group] || []).push(k); });
@@ -885,7 +885,7 @@ VIEWS.subaccess = function (m) {
     '<div class="scroll"><table class="t"><thead><tr><th>Company</th><th>Email</th><th>Status</th><th>Added by</th><th></th></tr></thead><tbody>' +
     (rs.length ? rs.map(function (r) {
       return '<tr><td>' + esc(r.Company) + "</td><td>" + esc(r.Email) + "</td><td>" + chip(r) + (r.Status === "Error" && r.StatusDetail ? '<br><span class="sm err">' + esc(r.StatusDetail) + "</span>" : "") + '</td><td class="sm">' + esc(r.AddedBy || "") + '</td><td class="nw">' +
-        (r.Active !== "No" ? '<button class="btn ghost sm" data-re="' + esc(r.id) + '">Resend email</button> <button class="btn ghost sm" data-rm="' + esc(r.id) + '">Remove</button>' : '<button class="btn ghost sm" data-on="' + esc(r.id) + '">Give access again</button>') + "</td></tr>"; }).join("")
+        (r.Active !== "No" ? (r.Status === "Error" ? '<button class="btn ghost sm" data-on="' + esc(r.id) + '">Try again</button> ' : "") + '<button class="btn ghost sm" data-re="' + esc(r.id) + '">Resend email</button> <button class="btn ghost sm" data-rm="' + esc(r.id) + '">Remove</button>' : '<button class="btn ghost sm" data-on="' + esc(r.id) + '">Give access again</button>') + "</td></tr>"; }).join("")
       : '<tr><td colspan="5" class="mut empty">No subs added to this job yet.</td></tr>') + "</tbody></table></div>";
   E("sa-co").onchange = function () { E("sa-other").style.display = this.value === "__other" ? "" : "none"; var s = subs.find(function (x) { return x.Company === E("sa-co").value; }); if (s && s.Email && !E("sa-em").value) E("sa-em").value = s.Email; };
   var msg = E("sa-msg");

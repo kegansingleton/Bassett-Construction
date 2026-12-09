@@ -86,7 +86,7 @@ async function gx(m,u,b){ var t=await tok(); var r=await fetch(u,{method:m,heade
 
 function gate(msg){
   E("who").innerHTML="";
-  A.innerHTML='<div class="gate card"><h2>Sign in to fill out forms</h2><p class="mut">Use the email address Bassett Construction sent your invitation to. Microsoft will email you a one-time code — no password or account needed.</p>'+
+  A.innerHTML='<div class="gate card"><h2>Sign in to fill out forms</h2><p class="mut">Use the email address Bassett Construction sent your invitation to. Microsoft will email you a one-time code — no password needed. (If your company uses Microsoft 365, you'll just sign in with your work account.)</p>'+
    (msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="btn" id="go">Continue with my email</button><p class="legal">'+esc(LEGAL)+'</p></div>';
   E("go").onclick=function(){ msalApp.loginRedirect({scopes:[SCOPE],loginHint:Q.get("e")||undefined,prompt:"select_account"}); };
 }
