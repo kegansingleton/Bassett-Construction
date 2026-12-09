@@ -103,7 +103,7 @@ td.hasot{background:#fffbeb}
     <button class="btn gold" id="csvBtn">&#11015; Download CSV (Viewpoint)</button>
     <a class="btn red" href="/payroll.html" style="text-decoration:none">&#128203; Payroll sheet</a>
   </div>
-  <div class="note">Pay week runs Wednesday–Tuesday. Click any employee's name to open their entries and edit (date, employee, job, phase/line, hours, pay type) or delete. Jobs &amp; phase codes come from your lists — if one's missing, add it in Job Setup / Add Phase Codes first.</div>
+  <div class="note">Pay week runs Monday–Sunday. Click any employee's name to open their entries and edit (date, employee, job, phase/line, hours, pay type) or delete. Jobs &amp; phase codes come from your lists — if one's missing, add it in Job Setup / Add Phase Codes first.</div>
   <div class="gridwrap" id="grid"><div class="loading">Loading…</div></div>
   <div id="otJobs"></div>
   <div class="msg" id="msg"></div>
@@ -126,7 +126,7 @@ var JOBTASKS=APP.list("jobtasks");
 var EMPL=APP.list("employees");
 var MSAL_CONFIG={auth:{clientId:APP.clientId,authority:("https://login.microsoftonline.com/"+(APP.tenantId)),redirectUri:(window.location.origin+window.location.pathname)},cache:{cacheLocation:"localStorage"}};
 var PAYTYPES=["Regular","Sick","Vacation","Holiday"];
-var DOW=["Wed","Thu","Fri","Sat","Sun","Mon","Tue"];
+var DOW=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 
 /* ===== Auth ===== */
 var msalApp=new msal.PublicClientApplication(MSAL_CONFIG);
@@ -162,7 +162,7 @@ function pad(n){return (n<10?"0":"")+n;}
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
 function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
 function parseISO(s){var p=String(s).slice(0,10).split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
-function payWeek(d){var x=new Date(d);var diff=(x.getDay()-3+7)%7;var start=addDays(x,-diff);start.setHours(0,0,0,0);return {start:start,end:addDays(start,6)};}
+function payWeek(d){var x=new Date(d);var diff=(x.getDay()-1+7)%7;var start=addDays(x,-diff);start.setHours(0,0,0,0);return {start:start,end:addDays(start,6)};}
 function dkey(v){return String(v||"").slice(0,10);}
 function shortD(v){var p=String(v).slice(0,10).split("-");return p.length===3?(+p[1]+"/"+ +p[2]):v;}
 function fmtHM(h){ if(!h) return ""; var hh=Math.floor(h), mm=Math.round((h-hh)*60); if(mm===60){hh++;mm=0;} return hh+"h"+(mm?(" "+mm+"m"):""); }
