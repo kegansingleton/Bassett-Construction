@@ -23,8 +23,17 @@ window.SUBFORMS = (function () {
           "PPE in use (hood / shield, gloves, FR clothing, eye protection)",
           "Fire watch assigned for the work and after it ends"] },
         { n: "FireWatch", l: "Fire watch name", t: "T", req: 1 },
-        { n: "FireWatchEnd", l: "Fire watch ended (time)", t: "TM" },
-        { n: "FinalCheck", l: "Final inspection of area done by", t: "T" }] },
+        { n: "WatchMinutes", l: "Fire watch required after work ends (minutes)", t: "N" }],
+      close: [
+        { n: "WorkEnded", l: "Hot work ended (time)", t: "TM", req: 1 },
+        { n: "FireWatchEnd", l: "Fire watch ended (time)", t: "TM", req: 1 },
+        { n: "FinalCheck", l: "Final inspection of area done by", t: "T", req: 1 },
+        { n: "CloseChecks", l: "Before closing the permit", t: "CK", req: 1, items: [
+          "Area and spaces on the other side of walls/floors checked — no smoldering or heat",
+          "Fire watch kept for the full required time after work stopped",
+          "Torches and equipment shut off; cylinder valves closed",
+          "Fire extinguisher returned / ready"] },
+        { n: "CloseNotes", l: "Notes", t: "M" }] },
 
     firestop: { name: "Firestop Inspection Log", icon: "&#129519;", blurb: "Penetration-by-penetration firestop record.",
       fields: [
@@ -59,8 +68,12 @@ window.SUBFORMS = (function () {
         { n: "Hazards", l: "Hazards present", t: "CK", items: ["Oxygen deficiency / enrichment", "Flammable atmosphere", "Toxic atmosphere", "Engulfment", "Mechanical / moving parts", "Electrical", "Configuration (entrapment)"] },
         { n: "Tests", l: "Atmospheric tests", t: "R", min: 1, f: [{ n: "Time", t: "TM" }, { n: "O2", l: "O₂ %", t: "N" }, { n: "LEL", l: "LEL %", t: "N" }, { n: "CO", l: "CO ppm", t: "N" }, { n: "H2S", l: "H₂S ppm", t: "N" }, { n: "By", l: "Tested by", t: "T" }] },
         { n: "Controls", l: "Controls in place", t: "CK", items: ["Energy isolated / locked out", "Lines blanked or disconnected", "Continuous ventilation", "Continuous monitoring", "Communication between entrant and attendant", "Retrieval equipment / tripod in place", "Rescue plan and rescue service confirmed"] },
-        { n: "Rescue", l: "Rescue service and phone", t: "T" },
-        { n: "Cancelled", l: "Permit cancelled (time / reason)", t: "T" }] },
+        { n: "Rescue", l: "Rescue service and phone", t: "T" }],
+      close: [
+        { n: "AllOut", l: "All entrants out and accounted for (time)", t: "TM", req: 1 },
+        { n: "Reason", l: "Permit closed because", t: "C", o: ["Work complete", "Conditions changed / cancelled", "Permit time expired"], req: 1 },
+        { n: "CloseChecks", l: "Close-out", t: "CK", req: 1, items: ["Equipment and tools removed from space", "Space secured / covers replaced", "Isolations removed or handed off", "Any problems reported to Bassett"] },
+        { n: "CloseNotes", l: "Notes / problems encountered", t: "M" }] },
 
     excavation: { name: "Excavation / Trench Daily Inspection", icon: "&#9935;", blurb: "Competent person's daily trench inspection.",
       fields: [
@@ -80,8 +93,11 @@ window.SUBFORMS = (function () {
         { n: "Equipment", l: "Equipment / system", t: "T", req: 1 }, { n: "Reason", l: "Work being done", t: "M" },
         { n: "Energy", l: "Energy sources", t: "CK", items: ["Electrical", "Hydraulic", "Pneumatic", "Mechanical / stored spring", "Thermal", "Chemical", "Gravity"] },
         { n: "Points", l: "Isolation points", t: "R", min: 1, f: [{ n: "Point", l: "Isolation point", t: "T" }, { n: "Device", l: "Lock / device", t: "T" }, { n: "Lock", l: "Lock #", t: "T" }, { n: "AppliedBy", l: "Applied by", t: "T" }] },
-        { n: "Verified", l: "Zero energy verified (try-start / test)", t: "C", o: ["Yes", "No"], req: 1 },
-        { n: "Released", l: "Locks removed by / time", t: "T" }] },
+        { n: "Verified", l: "Zero energy verified (try-start / test)", t: "C", o: ["Yes", "No"], req: 1 }],
+      close: [
+        { n: "ReleasedBy", l: "Locks removed by", t: "T", req: 1 }, { n: "ReleaseTime", l: "Release time", t: "TM", req: 1 },
+        { n: "CloseChecks", l: "Before re-energizing", t: "CK", req: 1, items: ["Work complete; tools and materials removed", "Guards and covers replaced", "All personnel clear", "Affected employees notified"] },
+        { n: "CloseNotes", l: "Notes", t: "M" }] },
 
     ladder: { name: "Ladder & Scaffold Inspection", icon: "&#129692;", blurb: "Pre-use check of ladders and scaffolds.",
       fields: [
