@@ -90,13 +90,71 @@ window.APP = {
 };
 APP.emailRe = new RegExp("@" + APP.emailDomain.replace(/\./g, "\\.") + "$", "i");
 APP.list = function (k) { return encodeURIComponent(APP.lists[k] || k); };
-/* Outside (guest) sign-ins only belong on the sub forms page. Data is locked down in SharePoint regardless;
-   this just keeps a sub from landing on staff pages that would show them nothing but errors. */
+/* ===== Account handling for staff pages =====
+   People are often signed in to Microsoft with another company's account (e.g. Vision) in the same browser.
+   On staff pages the portal only ever uses an @bassettconstruction.net account:
+   - other accounts are ignored (never picked automatically),
+   - sign-in asks which account to use, or goes straight to the last Bassett account used here,
+   - "Switch account" signs out of the portal only (the browser's other Microsoft sign-ins stay put).
+   Subs only belong on /subforms.html; a sub who lands here gets a link there. Data is locked down in SharePoint regardless. */
 (function () {
+  if (/\/subforms\.html$/.test(location.pathname)) return;
+  var KEY = "bassett.user", isB = function (u) { return APP.emailRe.test(String(u || "")); };
+  var remembered = function () { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
+  var remember = function (u) { try { if (isB(u)) localStorage.setItem(KEY, String(u).toLowerCase()); } catch (e) {} };
+  var other = "";
+  function patch(m) {
+    if (!m || !m.PublicClientApplication || m.__bassett) return; m.__bassett = 1;
+    var P = m.PublicClientApplication.prototype, all = P.getAllAccounts, act = P.getActiveAccount, hr = P.handleRedirectPromise;
+    P.getAllAccounts = function () { var a = all.apply(this, arguments) || [], b = a.filter(function (x) { return isB(x.username); }); if (!b.length && a.length) other = a[0].username; if (b[0]) remember(b[0].username); return b; };
+    P.getActiveAccount = function () { var a = act.apply(this, arguments); return a && isB(a.username) ? a : null; };
+    P.handleRedirectPromise = function () { return hr.apply(this, arguments).then(function (r) { if (r && r.account && !isB(r.account.username)) { other = r.account.username; showBanner(); return null; } if (r && r.account) remember(r.account.username); return r; }); };
+    ["loginRedirect", "loginPopup", "acquireTokenRedirect", "acquireTokenPopup"].forEach(function (k) {
+      var f = P[k]; if (!f) return;
+      P[k] = function (req) {
+        req = Object.assign({}, req || {});
+        if (req.account && !isB(req.account.username)) delete req.account;
+        var u = remembered();
+        if (!req.prompt && !req.loginHint && !req.account) { if (u) req.loginHint = u; else req.prompt = "select_account"; }
+        return f.call(this, req);
+      };
+    });
+  }
+  /* msal-browser loads after this file: catch it as soon as its script has run */
   try {
-    if (/\/subforms\.html$/.test(location.pathname)) return;
-    var names = [];
-    for (var i = 0; i < localStorage.length; i++) { var v = localStorage.getItem(localStorage.key(i)) || ""; if (v.indexOf('"authorityType"') > 0 && v.indexOf('"username"') > 0) { var u = (JSON.parse(v).username || "").toLowerCase(); if (u) names.push(u); } }
-    if (names.length && !names.some(function (u) { return APP.emailRe.test(u); })) location.replace("/subforms.html");
+    var cur;
+    Object.defineProperty(window, "msal", { configurable: true, get: function () { return cur; }, set: function (v) {
+      cur = v; var sc = document.currentScript;
+      if (sc) sc.addEventListener("load", function () { patch(cur); }); else setTimeout(function () { patch(cur); }, 0);
+    } });
   } catch (e) {}
+  APP.otherAccount = function () { return other; };
+  APP.switchAccount = function () {
+    try {
+      [localStorage, sessionStorage].forEach(function (st) { Object.keys(st).forEach(function (k) { if (k === KEY || k.indexOf(APP.clientId) >= 0 || /msal/i.test(k) || /login\.windows\.net|login\.microsoftonline/.test(k)) st.removeItem(k); }); });
+    } catch (e) {}
+    var pca = new cur.PublicClientApplication({ auth: { clientId: APP.clientId, authority: "https://login.microsoftonline.com/" + APP.tenantId, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: "localStorage" } });
+    (pca.initialize ? pca.initialize() : Promise.resolve()).then(function () { pca.loginRedirect({ scopes: ["openid", "profile", "User.Read"], prompt: "select_account", redirectStartPage: location.href }); });
+  };
+  function showBanner() {
+    if (!other || document.getElementById("bassett-acct")) return;
+    var b = document.createElement("div"); b.id = "bassett-acct";
+    b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99999;background:#fff8e6;border-bottom:2px solid #f2b705;padding:10px 14px;font:15px/1.4 system-ui,sans-serif;color:#1f2430;box-shadow:0 2px 8px rgba(0,0,0,.12)";
+    b.innerHTML = "This browser is signed in to Microsoft as <b>" + String(other).replace(/[<>&]/g, "") + "</b>, which isn't a Bassett account. " +
+      '<button id="bassett-acct-go" style="margin:4px 6px;padding:6px 12px;border:0;border-radius:6px;background:#b3121b;color:#fff;font-weight:700;cursor:pointer">Sign in with your Bassett account</button>' +
+      '<a href="/subforms.html" style="color:#8f1016">Subcontractor? Go to the sub forms page</a>';
+    document.body.appendChild(b);
+    document.getElementById("bassett-acct-go").onclick = function () { APP.switchAccount(); };
+  }
+  function addSwitch() {
+    if (other) showBanner();
+    var who = document.getElementById("who");
+    if (who && !document.getElementById("bassett-switch")) {
+      var a = document.createElement("a"); a.id = "bassett-switch"; a.href = "#"; a.textContent = "Switch account";
+      a.style.cssText = "display:inline-block;margin-left:8px;color:inherit;opacity:.85;text-decoration:underline;font-size:12px";
+      a.onclick = function (e) { e.preventDefault(); APP.switchAccount(); }; who.parentNode.insertBefore(a, who.nextSibling);
+    }
+  }
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(addSwitch, 50); setTimeout(addSwitch, 1500); });
+  window.addEventListener("load", function () { setTimeout(addSwitch, 300); });
 })();
