@@ -350,6 +350,43 @@ function showFabNudge(list){
   document.getElementById("fabYes").onclick=function(){ window.location.href="/shopproduction.html"; };
   document.getElementById("fabNo").onclick=function(){ var e=document.getElementById("fabNudge"); if(e&&e.parentNode) e.parentNode.removeChild(e); };
 }
+/* ===== Double-entry check: before saving, look for time already entered for the same people on the same day ===== */
+var TC_DUP_OK = false;
+async function tcFindDups(isoDate, rows) {
+  try {
+    var token = await getToken(), nums = {}, out = [];
+    rows.forEach(function (r) { nums[String(r.EmployeeNumber)] = r.EmployeeName; });
+    var url = GRAPH + LIST.tc + "/items?$expand=fields($select=EmployeeNumber,EmployeeName,Hours,JobNo,JobName,PayType,Foreman,SubmittedAt,WorkDate,WorkDateText)&$filter=fields/WorkDateText eq '" + fmtDateText(isoDate) + "'&$top=999";
+    while (url) {
+      var r = await fetch(url, { headers: { Authorization: "Bearer " + token, Prefer: "HonorNonIndexedQueriesWarningMayFailRandomly" } });
+      if (!r.ok) return null;                 /* can't check: never block the submit */
+      var j = await r.json();
+      (j.value || []).forEach(function (it) { var f = it.fields || {}; if (nums[String(f.EmployeeNumber)] !== undefined) out.push(f); });
+      url = j["@odata.nextLink"] || null;
+    }
+    return out.length ? out : null;
+  } catch (e) { return null; }
+}
+function tcShowDups(isoDate, dups, rows) {
+  var msg = document.getElementById("msg"), by = {}, add = {};
+  dups.forEach(function (f) { var k = String(f.EmployeeNumber); (by[k] = by[k] || { name: f.EmployeeName, lines: [], h: 0 }).lines.push(f); by[k].h += +f.Hours || 0; });
+  rows.forEach(function (r) { add[String(r.EmployeeNumber)] = (add[String(r.EmployeeNumber)] || 0) + (+r.Hours || 0); });
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var list = Object.keys(by).map(function (k) {
+    var p = by[k], tot = Math.round((p.h + (add[k] || 0)) * 100) / 100;
+    return "<li><b>" + esc(p.name) + "</b> already has " + (Math.round(p.h * 100) / 100) + " h: " +
+      p.lines.map(function (f) { return esc(f.PayType === "Regular" || !f.PayType ? (f.JobNo || "") + " " + (+f.Hours || 0) + " h" : f.PayType) + (f.Foreman ? " (entered by " + esc(f.Foreman) + ")" : ""); }).join("; ") +
+      ". Submitting adds " + (add[k] || 0) + " h more = <b" + (tot > 12 ? ' style="color:#b3121b"' : "") + ">" + tot + " h</b> for the day.</li>";
+  }).join("");
+  msg.className = "msg err";
+  msg.innerHTML = '<div style="font-weight:700;margin-bottom:4px">Time is already in for ' + fmtDateText(isoDate) + '. Is this a double entry?</div><ul style="margin:4px 0 8px 18px;padding:0">' + list + '</ul>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="dupBack" style="padding:10px 14px;border-radius:8px;border:1px solid #c9ced6;background:#fff;font-weight:700;cursor:pointer">Go back and check</button>' +
+    '<button type="button" id="dupGo" style="padding:10px 14px;border-radius:8px;border:0;background:#b3121b;color:#fff;font-weight:700;cursor:pointer">It\'s not a duplicate — submit anyway</button></div>' +
+    '<div style="font-size:13px;margin-top:6px;opacity:.8">Fix or delete earlier entries in My Submissions (current pay week).</div>';
+  msg.scrollIntoView({ behavior: "smooth", block: "center" });
+  document.getElementById("dupBack").onclick = function () { msg.className = "msg"; msg.innerHTML = ""; window.scrollTo({ top: 0, behavior: "smooth" }); };
+  document.getElementById("dupGo").onclick = function () { TC_DUP_OK = true; submit(); };
+}
 async function submit(){
   var msg=document.getElementById("msg"); msg.className="msg"; msg.textContent="";
   var iso=document.getElementById("workDate").value;
@@ -382,6 +419,8 @@ async function submit(){
   });
   if(problems.length){msg.className="msg err";msg.innerHTML="Fix these:<br>"+problems.join("<br>");return;}
   if(rows.length===0){msg.className="msg err";msg.textContent="Nothing to submit.";return;}
+  if(!TC_DUP_OK){ var b0=document.getElementById("submitBtn"); b0.disabled=true; b0.textContent="Checking for earlier entries…"; var dups=await tcFindDups(iso,rows); b0.disabled=false; b0.textContent="Submit timecard"; if(dups){ tcShowDups(iso,dups,rows); return; } }
+  TC_DUP_OK=false;
   var batch=uuid(); var when=new Date().toLocaleString();
   var btn=document.getElementById("submitBtn"); btn.disabled=true; btn.textContent="Submitting "+rows.length+" lines…";
   try{
