@@ -70,13 +70,13 @@ iframe.rep{width:100%;height:75vh;border:1px solid var(--line);border-radius:10p
 (function(){
 "use strict";
 var F=window.SUBFORMS, SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
-var LIST=APP.subDropList, SITEP="https://graph.microsoft.com/v1.0/sites/"+APP.subSite+"/lists/"+LIST+"/items";
+var LIST=APP.subDropList, SITEP="https://graph.microsoft.com/v1.0/sites/"+APP.subSite+"/lists/"+LIST+"/items", PUNCHP="https://graph.microsoft.com/v1.0/sites/"+APP.subSite+"/lists/"+APP.subPunchList+"/items";
 var LEGAL='These forms are provided by Bassett Construction as reference templates for convenience. Use of these forms does not transfer to Bassett Construction any responsibility for the subcontractor\'s safety program, means and methods, training, supervision, or compliance with OSHA and other applicable regulations, which remain the subcontractor\'s responsibility.';
 var Q=new URLSearchParams(location.search), A=document.getElementById("app");
 var ctx={job:Q.get("job")||"",jn:Q.get("jn")||"",co:Q.get("co")||""};
 try{ if(ctx.job) localStorage.setItem("bcsf_ctx",JSON.stringify(ctx)); else ctx=JSON.parse(localStorage.getItem("bcsf_ctx")||"{}")||ctx; }catch(e){}
 var msalApp=new msal.PublicClientApplication({auth:{clientId:APP.clientId,authority:"https://login.microsoftonline.com/"+APP.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
-var acct=null, HIST=[];
+var acct=null, HIST=[], PUNCH=[];
 function E(id){return document.getElementById(id);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function pad(n){return(n<10?"0":"")+n;}
@@ -86,7 +86,7 @@ async function gx(m,u,b){ var t=await tok(); var r=await fetch(u,{method:m,heade
 
 function gate(msg){
   E("who").innerHTML="";
-  A.innerHTML='<div class="gate card"><h2>Sign in to fill out forms</h2><p class="mut">Use the email address Bassett Construction sent your invitation to. Microsoft will email you a one-time code — no password needed. (If your company uses Microsoft 365, you'll just sign in with your work account.)</p>'+
+  A.innerHTML='<div class="gate card"><h2>Sign in to fill out forms</h2><p class="mut">Use the email address Bassett Construction sent your invitation to. Microsoft will email you a one-time code — no password needed. (If your company uses Microsoft 365, you&#39;ll just sign in with your work account.)</p>'+
    (msg?'<p class="err">'+esc(msg)+'</p>':'')+'<button class="btn" id="go">Continue with my email</button><p class="legal">'+esc(LEGAL)+'</p></div>';
   E("go").onclick=function(){ msalApp.loginRedirect({scopes:[SCOPE],loginHint:Q.get("e")||undefined,prompt:"select_account"}); };
 }
@@ -101,12 +101,13 @@ async function start(){
   E("so").onclick=function(e){e.preventDefault(); localStorage.removeItem("bcsf_ctx"); msalApp.logoutRedirect({account:acct,postLogoutRedirectUri:location.origin+location.pathname});};
   A.innerHTML='<p class="mut">Loading your forms…</p>';
   try{
-    var j=await gx("GET",SITEP+"?$expand=fields($select=Title,JobNo,JobName,FormType,FormName,Company,CompletedBy,FormDate,ReportHTML,Created)&$top=500");
+    var j=await gx("GET",SITEP+"?$expand=fields($select=Title,JobNo,JobName,FormType,FormName,Company,CompletedBy,FormDate,ReportHTML,Created,Status,Data,Signature,ClosedAt,Photo1,Photo2,Photo3,Photo4)&$top=500");
     HIST=(j.value||[]).map(function(i){var f=i.fields||{};f.id=i.id;return f;});
   }catch(e){
     if(/403|denied|forbidden|not found|itemNotFound/i.test(e.message)) return A.innerHTML='<div class="card"><h2>No access yet</h2><p>This email ('+esc(acct.username)+') hasn\'t been given access to Bassett Construction forms, or access was removed. Ask your Bassett superintendent or project manager to add you to the job.</p><p class="sm mut">If you were just added, wait a minute and refresh.</p></div>';
     return A.innerHTML='<div class="card err">Could not load: '+esc(e.message)+'</div>';
   }
+  try{ var pj=await gx("GET",PUNCHP+"?$expand=fields($select=StaffId,JobNo,ItemNo,Location,Description,Trade,AssignedSub,Due,Status,SubStatus,BassettPhotos,SubNotes,DoneAt,DoneBy)&$top=500"); PUNCH=(pj.value||[]).map(function(i){var f=i.fields||{};f.id=i.id;return f;}); }catch(e){ PUNCH=[]; }
   HIST.sort(function(a,b){return String(b.Created).localeCompare(String(a.Created));});
   if(!ctx.job&&HIST[0]) ctx={job:HIST[0].JobNo,jn:HIST[0].JobName,co:HIST[0].Company};
   home();
@@ -115,24 +116,66 @@ function jobLabel(){ return ctx.job?(ctx.job+(ctx.jn?" · "+ctx.jn:"")):""; }
 function home(){
   E("bandT").textContent="Subcontractor Safety & QC Forms"; E("bandS").textContent=jobLabel()||"Bassett Construction standard forms";
   var jobs={}; HIST.forEach(function(h){ if(h.JobNo) jobs[h.JobNo]=h.JobName||""; }); if(ctx.job) jobs[ctx.job]=ctx.jn||jobs[ctx.job]||"";
-  var jk=Object.keys(jobs);
+  var jk=Object.keys(jobs), OPEN=HIST.filter(function(h){ return h.Status==="Open"; });
   A.innerHTML=(jk.length>1?'<div class="card"><label class="f"><span>Job</span><select id="jsel">'+jk.map(function(k){return'<option value="'+esc(k)+'"'+(k===ctx.job?" selected":"")+'>'+esc(k+(jobs[k]?" · "+jobs[k]:""))+'</option>';}).join("")+'</select></label></div>':'')+
    (ctx.job?'<h2>Start a form</h2><div class="tiles">'+Object.keys(F).map(function(k){return'<button class="tile" data-f="'+k+'"><i>'+F[k].icon+'</i><b>'+esc(F[k].name)+'</b><span>'+esc(F[k].blurb)+'</span></button>';}).join("")+'</div>'
      :'<div class="card"><p>Open the link in your Bassett Construction invitation email to pick your job.</p></div>')+
-   '<div class="card" style="margin-top:18px"><h2>My submitted forms</h2>'+(HIST.length?'<table class="hist"><thead><tr><th>Date</th><th>Form</th><th>Job</th><th>By</th></tr></thead><tbody>'+HIST.map(function(h){return'<tr data-h="'+h.id+'"><td>'+esc(String(h.FormDate||h.Created||"").slice(0,10))+'</td><td>'+esc(h.FormName)+'</td><td>'+esc(h.JobNo)+'</td><td>'+esc(h.CompletedBy)+'</td></tr>';}).join("")+'</tbody></table>':'<p class="mut">Nothing yet. Forms you submit show up here, and a copy is emailed to you.</p>')+'</div>'+
+   (OPEN.length?'<div class="card" id="opn" style="border-color:#f59e0b;background:#fffbeb"><h2>Open permits &mdash; close out when the work is done</h2>'+OPEN.map(function(h){return'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)"><span><b>'+esc(h.FormName)+'</b> · '+esc(h.JobNo)+'<br><span class="sm mut">Opened '+esc(String(h.Created||"").replace("T"," ").slice(0,16))+' by '+esc(h.CompletedBy)+'</span></span><button class="btn sm" data-close="'+h.id+'">Close out</button></div>';}).join("")+'</div>':'')+'<div class="card" style="margin-top:18px"><h2>My forms</h2>'+(HIST.length?'<table class="hist"><thead><tr><th>Date</th><th>Form</th><th>Job</th><th>By</th><th>Status</th></tr></thead><tbody>'+HIST.map(function(h){return'<tr data-h="'+h.id+'"><td>'+esc(String(h.FormDate||h.Created||"").slice(0,10))+'</td><td>'+esc(h.FormName)+'</td><td>'+esc(h.JobNo)+'</td><td>'+esc(h.CompletedBy)+'</td><td>'+(h.Status==="Open"?'<b style="color:#b45309">Open</b>':esc(h.Status||"Submitted"))+'</td></tr>';}).join("")+'</tbody></table>':'<p class="mut">Nothing yet. Forms you submit show up here, and a copy is emailed to you.</p>')+'</div>'+
    '<p class="legal">'+esc(LEGAL)+'</p>';
   if(E("jsel")) E("jsel").onchange=function(){ ctx.job=this.value; ctx.jn=jobs[this.value]; var h=HIST.find(function(x){return x.JobNo===ctx.job;}); if(h&&!ctx.co) ctx.co=h.Company; try{localStorage.setItem("bcsf_ctx",JSON.stringify(ctx));}catch(e){} home(); };
   A.querySelectorAll("[data-f]").forEach(function(b){ b.onclick=function(){ form(b.getAttribute("data-f")); }; });
+  var opn=E("opn"); if(opn) A.insertBefore(opn,A.firstChild);
+  if(PUNCH.length){ var todo=PUNCH.filter(function(p){ return p.SubStatus!=="Done"&&p.Status!=="Closed"; }).length, pb=document.createElement("div"); pb.className="card"; pb.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:10px;border-color:#d7191f"; pb.innerHTML='<span><b style="font-size:17px">&#9989; Punch list</b><br><span class="sm mut">'+todo+' item'+(todo===1?'':'s')+' waiting on you · '+PUNCH.length+' total</span></span><button class="btn" id="gopunch">Open punch list</button>'; A.insertBefore(pb,A.firstChild); E("gopunch").onclick=punch; }
+  A.querySelectorAll("[data-close]").forEach(function(b){ b.onclick=function(){ closeOut(HIST.find(function(x){return String(x.id)===b.getAttribute("data-close");})); }; });
   A.querySelectorAll("[data-h]").forEach(function(tr){ tr.onclick=function(){ var h=HIST.find(function(x){return String(x.id)===tr.getAttribute("data-h");}); view(h); }; });
   window.scrollTo(0,0);
 }
 function view(h){
-  A.innerHTML='<p><button class="btn g sm" id="bk">&larr; Back</button></p><iframe class="rep" sandbox="" id="rf"></iframe>';
-  E("rf").srcdoc=h.ReportHTML||"<p>No copy saved.</p>"; E("bk").onclick=home; window.scrollTo(0,0);
+  A.innerHTML='<p><button class="btn g sm" id="bk">&larr; Back</button>'+(h.Status==="Open"&&F[h.FormType]&&F[h.FormType].close?' <button class="btn sm" id="co">Close out this permit</button>':'')+'</p><iframe class="rep" sandbox="" id="rf"></iframe>';
+  E("rf").srcdoc=h.ReportHTML||"<p>No copy saved.</p>"; E("bk").onclick=home; if(E("co")) E("co").onclick=function(){ closeOut(h); }; window.scrollTo(0,0);
 }
 
-/* ---------- form engine ---------- */
-var CUR=null, VAL={}, PH=[], SIG=null;
+
+/* ---------- punch list (only items Bassett shared with this sub's company) ---------- */
+var PPH=[];
+function pchip(p){ if(p.Status==="Closed") return '<span style="background:#dcfce7;color:#166534;font-weight:700;font-size:12px;padding:2px 9px;border-radius:12px">Closed</span>';
+  if(p.SubStatus==="Done") return '<span style="background:#e0e7ff;color:#3730a3;font-weight:700;font-size:12px;padding:2px 9px;border-radius:12px">Waiting on Bassett review</span>';
+  if(p.Status==="Rejected") return '<span style="background:#fde8e8;color:#b91c1c;font-weight:700;font-size:12px;padding:2px 9px;border-radius:12px">Sent back — redo</span>';
+  return '<span style="background:#fef3c7;color:#92400e;font-weight:700;font-size:12px;padding:2px 9px;border-radius:12px">Open</span>'; }
+function punch(){
+  E("bandT").textContent="Punch list"; E("bandS").textContent="Items Bassett has assigned or shared with your company";
+  var rs=PUNCH.slice().sort(function(a,b){ var r=function(p){ return p.Status==="Closed"?3:p.SubStatus==="Done"?2:0; }; return r(a)-r(b)||String(a.JobNo).localeCompare(String(b.JobNo))||(+a.ItemNo||0)-(+b.ItemNo||0); });
+  A.innerHTML='<p><button class="btn g sm" id="bk">&larr; Back</button></p>'+(rs.length?rs.map(function(p){
+    var pics=[]; try{ pics=JSON.parse(p.BassettPhotos||"[]"); }catch(e){}
+    var can=p.Status!=="Closed"&&p.SubStatus!=="Done";
+    return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b>#'+esc(p.ItemNo)+' · '+esc(p.Location)+'</b><br><span class="sm mut">Job '+esc(p.JobNo)+(p.Trade?' · '+esc(p.Trade):'')+(p.Due?' · due '+esc(String(p.Due).slice(0,10)):'')+'</span></div>'+pchip(p)+'</div>'+
+      '<p style="white-space:pre-wrap">'+esc(p.Description)+'</p>'+(pics.length?'<div class="photos">'+pics.map(function(u){return'<a href="'+esc(u)+'" target="_blank" rel="noopener"><img src="'+esc(u)+'" alt=""></a>';}).join("")+'</div>':'')+
+      (p.SubNotes?'<p class="sm mut">Notes: '+esc(p.SubNotes)+'</p>':'')+
+      (can?'<button class="btn sm" data-done="'+p.id+'">Mark done</button><div id="dp'+p.id+'"></div>':'')+'</div>'; }).join(""):'<div class="card"><p>No punch items have been shared with you yet.</p></div>');
+  E("bk").onclick=home;
+  A.querySelectorAll("[data-done]").forEach(function(b){ b.onclick=function(){ PPH=[]; doneForm(b.getAttribute("data-done")); b.style.display="none"; }; });
+  window.scrollTo(0,0);
+}
+function doneForm(id){
+  var box=E("dp"+id), p=PUNCH.find(function(x){return String(x.id)===String(id);});
+  box.innerHTML='<div class="rep" style="margin-top:10px"><p class="sm" style="margin-top:0"><b>Take a photo of the finished work</b> (required, up to 2).</p><div class="photos">'+PPH.map(function(u,i){return'<div><img src="'+u+'" alt=""><button type="button" data-pr="'+i+'">&times;</button></div>';}).join("")+'</div>'+
+    (PPH.length<2?'<input type="file" accept="image/*" capture="environment" id="pp'+id+'">':'')+
+    '<label class="f" style="margin-top:10px"><span class="req">Your name</span><input id="pn'+id+'" value="'+esc(acct.name&&acct.name.indexOf("@")<0?acct.name:"")+'"></label>'+
+    '<label class="f"><span>Notes</span><textarea id="pt'+id+'"></textarea></label><button class="btn" id="ps'+id+'">Submit as done</button> <span class="sm" id="pm'+id+'"></span></div>';
+  box.querySelectorAll("[data-pr]").forEach(function(x){ x.onclick=function(){ PPH.splice(+x.getAttribute("data-pr"),1); doneForm(id); }; });
+  if(E("pp"+id)) E("pp"+id).onchange=async function(){ var nm=E("pn"+id).value, nt=E("pt"+id).value; var f=this.files[0]; if(f){ try{ PPH.push(await shrink(f)); }catch(e){} } doneForm(id); E("pn"+id).value=nm; E("pt"+id).value=nt; };
+  E("ps"+id).onclick=async function(){ var m=E("pm"+id), nm=E("pn"+id).value.trim();
+    if(!PPH.length||!nm){ m.className="sm err"; m.textContent="A photo and your name are required."; return; }
+    this.disabled=true; m.className="sm mut"; m.textContent="Sending…";
+    var f={SubStatus:"Done", DonePhoto1:PPH[0], DonePhoto2:PPH[1]||"", DoneBy:nm, DoneAt:new Date().toISOString(), SubNotes:((p.SubNotes?p.SubNotes+"\n":"")+(E("pt"+id).value.trim()))};
+    try{ await gx("PATCH",PUNCHP+"/"+id+"/fields",f); }catch(e){ this.disabled=false; m.className="sm err"; m.textContent="Not sent: "+e.message; return; }
+    Object.assign(p,{SubStatus:"Done",DoneBy:nm}); punch(); };
+}
+
+/* ---------- form engine ----------
+   Forms with a "close" section are permits: started now (status Open), finished later (status Closed).
+   Both the sub and Bassett see an open permit right away; the close-out adds a second signature. */
+var CUR=null, VAL={}, PH=[], SIG=null, MODE="start", TGT=null, FLDS=[], REC=null, CV={};
 function input(f,v,pre){
   var id=(pre||"")+f.n, L='<label class="f"><span'+(f.req?' class="req"':'')+'>'+esc(f.l||f.n)+'</span>';
   if(f.t==="M") return L+'<textarea data-k="'+id+'">'+esc(v)+'</textarea></label>';
@@ -140,39 +183,59 @@ function input(f,v,pre){
   var ty={D:"date",TM:"time",N:"number"}[f.t]||"text";
   return L+'<input type="'+ty+'"'+(ty==="number"?' inputmode="decimal" step="any"':'')+' data-k="'+id+'" value="'+esc(v)+'"></label>';
 }
+function blank(fields,o){ fields.forEach(function(f){ if(f.t==="R") o[f.n]=[{}].concat(f.min>1?[{}]:[]); if(f.t==="CK") o[f.n]={}; }); return o; }
+function nowTime(){ var d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
 function form(k){
-  CUR=k; var d=F[k]; VAL={Company:ctx.co||"",CompletedBy:acct.name&&acct.name.indexOf("@")<0?acct.name:"",FormDate:today()}; PH=[]; SIG=null;
-  d.fields.forEach(function(f){ if(f.t==="R") VAL[f.n]=[{}].concat(f.min>1?[{}]:[]); if(f.t==="CK") VAL[f.n]={}; });
+  CUR=k; MODE="start"; REC=null; var d=F[k];
+  VAL=blank(d.fields,{Company:ctx.co||"",CompletedBy:acct.name&&acct.name.indexOf("@")<0?acct.name:"",FormDate:today()}); PH=[]; SIG=null; TGT=VAL; FLDS=d.fields;
   E("bandT").textContent=d.name; E("bandS").textContent=jobLabel();
   draw();
 }
-function draw(){
-  var d=F[CUR], h='<p><button class="btn g sm" id="bk">&larr; All forms</button></p><div class="card"><div class="grid2">'+
-   '<label class="f"><span>Job</span><input value="'+esc(jobLabel())+'" disabled></label>'+input({n:"FormDate",l:"Date",t:"D",req:1},VAL.FormDate)+
-   input({n:"Company",l:"Company",t:"T",req:1},VAL.Company)+input({n:"CompletedBy",l:"Completed by",t:"T",req:1},VAL.CompletedBy)+'</div>';
-  d.fields.forEach(function(f){
-    if(f.t==="CK"){ h+='<h3>'+esc(f.l)+'</h3><table class="ck">'+f.items.map(function(it,i){var a=VAL[f.n][i]||"";return'<tr><td>'+esc(it)+'</td><td class="o"><span class="seg" data-ck="'+f.n+'" data-i="'+i+'">'+["Yes","No","N/A"].map(function(o){return'<button type="button"'+(a===o?' class="on"':'')+'>'+o+'</button>';}).join("")+'</span></td></tr>';}).join("")+'</table>'; return; }
-    if(f.t==="R"){ h+='<h3>'+esc(f.l)+'</h3>'+VAL[f.n].map(function(r,ri){return'<div class="rep"><div class="rh"><span>#'+(ri+1)+'</span>'+(VAL[f.n].length>1?'<button type="button" class="btn g sm" data-rm="'+f.n+'" data-i="'+ri+'">Remove</button>':'')+'</div><div class="grid2">'+f.f.map(function(sf){return input(sf,r[sf.n]||"",f.n+"."+ri+".");}).join("")+'</div></div>';}).join("")+'<button type="button" class="btn g sm" data-add="'+f.n+'">+ Add row</button>'; return; }
-    h+=input(f,VAL[f.n]||"");
+function closeOut(h){
+  CUR=h.FormType; MODE="close"; REC=h; var d=F[CUR];
+  try{ VAL=JSON.parse(h.Data||"{}"); }catch(e){ VAL={}; }
+  CV=blank(d.close,{}); d.close.forEach(function(f){ if(f.t==="TM"&&!CV[f.n]) CV[f.n]=nowTime(); });
+  SIG=null; PH=[]; TGT=CV; FLDS=d.close;
+  ctx.job=h.JobNo; ctx.jn=h.JobName; E("bandT").textContent="Close out: "+d.name; E("bandS").textContent=jobLabel();
+  draw();
+}
+function fieldsHtml(fields,V){
+  var h="";
+  fields.forEach(function(f){
+    if(f.t==="CK"){ h+='<h3>'+esc(f.l)+'</h3><table class="ck">'+f.items.map(function(it,i){var a=V[f.n][i]||"";return'<tr><td>'+esc(it)+'</td><td class="o"><span class="seg" data-ck="'+f.n+'" data-i="'+i+'">'+["Yes","No","N/A"].map(function(o){return'<button type="button"'+(a===o?' class="on"':'')+'>'+o+'</button>';}).join("")+'</span></td></tr>';}).join("")+'</table>'; return; }
+    if(f.t==="R"){ h+='<h3>'+esc(f.l)+'</h3>'+V[f.n].map(function(r,ri){return'<div class="rep"><div class="rh"><span>#'+(ri+1)+'</span>'+(V[f.n].length>1?'<button type="button" class="btn g sm" data-rm="'+f.n+'" data-i="'+ri+'">Remove</button>':'')+'</div><div class="grid2">'+f.f.map(function(sf){return input(sf,r[sf.n]||"",f.n+"."+ri+".");}).join("")+'</div></div>';}).join("")+'<button type="button" class="btn g sm" data-add="'+f.n+'">+ Add row</button>'; return; }
+    h+=input(f,V[f.n]||"");
   });
-  h+='<h3>Photos <span class="mut sm">(up to 4)</span></h3><div class="photos">'+PH.map(function(p,i){return'<div><img src="'+p+'" alt=""><button type="button" data-px="'+i+'">&times;</button></div>';}).join("")+'</div>'+(PH.length<4?'<input type="file" accept="image/*" capture="environment" id="ph" multiple>':'')+
-   '<h3 class="req">Signature</h3><canvas class="sig" id="sig"></canvas><p class="sm"><button type="button" class="btn g sm" id="sigc">Clear</button> <span class="mut">Sign with your finger or mouse.</span></p>'+
-   '<label class="f" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="cert" style="width:auto;margin-top:4px"><span style="font-weight:400;color:var(--ink)">I completed this form and the information is accurate. I understand my company remains responsible for its own safety program and compliance.</span></label>'+
-   '<p><button class="btn" id="sub">Submit form</button> <span id="msg" class="sm"></span></p></div><p class="legal">'+esc(LEGAL)+'</p>';
-  A.innerHTML=h; wire(); window.scrollTo(0,0);
+  return h;
+}
+function draw(){
+  var d=F[CUR], staged=!!d.close, h='<p><button class="btn g sm" id="bk">&larr; All forms</button></p>';
+  if(MODE==="close"){
+    h+='<div class="card"><p class="sm mut" style="margin-top:0">Started '+esc(String(REC.FormDate||"").slice(0,10))+' by '+esc(REC.CompletedBy||"")+'. Fill in the close-out below once the work and any watch time are finished.</p><iframe class="rep" sandbox="" id="rf" style="height:45vh"></iframe>'+
+       '<h2 style="margin-top:18px">Close-out</h2>'+fieldsHtml(d.close,CV);
+  } else {
+    h+='<div class="card">'+(staged?'<p class="sm" style="margin-top:0;background:#fef3c7;padding:10px 12px;border-radius:8px"><b>This is a permit.</b> Submit it now to open it. It stays <b>open</b> — you and Bassett can both see it — until you come back to <b>My forms</b> and close it out.</p>':'')+
+      '<div class="grid2"><label class="f"><span>Job</span><input value="'+esc(jobLabel())+'" disabled></label>'+input({n:"FormDate",l:"Date",t:"D",req:1},VAL.FormDate)+
+      input({n:"Company",l:"Company",t:"T",req:1},VAL.Company)+input({n:"CompletedBy",l:"Completed by",t:"T",req:1},VAL.CompletedBy)+'</div>'+fieldsHtml(d.fields,VAL)+
+      '<h3>Photos <span class="mut sm">(up to 4)</span></h3><div class="photos">'+PH.map(function(p,i){return'<div><img src="'+p+'" alt=""><button type="button" data-px="'+i+'">&times;</button></div>';}).join("")+'</div>'+(PH.length<4?'<input type="file" accept="image/*" capture="environment" id="ph" multiple>':'');
+  }
+  h+='<h3 class="req">'+(MODE==="close"?"Close-out signature":"Signature")+'</h3><canvas class="sig" id="sig"></canvas><p class="sm"><button type="button" class="btn g sm" id="sigc">Clear</button> <span class="mut">Sign with your finger or mouse.</span></p>'+
+   '<label class="f" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="cert" style="width:auto;margin-top:4px"><span style="font-weight:400;color:var(--ink)">'+(MODE==="close"?"The work is complete and the close-out information is accurate.":"I completed this form and the information is accurate.")+' I understand my company remains responsible for its own safety program and compliance.</span></label>'+
+   '<p><button class="btn" id="sub">'+(MODE==="close"?"Close out permit":staged?"Open permit":"Submit form")+'</button> <span id="msg" class="sm"></span></p></div><p class="legal">'+esc(LEGAL)+'</p>';
+  A.innerHTML=h; if(MODE==="close") E("rf").srcdoc=REC.ReportHTML||""; wire(); window.scrollTo(0,0);
 }
 function collect(){
-  A.querySelectorAll("[data-k]").forEach(function(el){ var k=el.getAttribute("data-k").split("."); if(k.length===3) VAL[k[0]][+k[1]][k[2]]=el.value; else VAL[k[0]]=el.value; });
+  A.querySelectorAll("[data-k]").forEach(function(el){ var k=el.getAttribute("data-k").split("."), T=(k[0]==="FormDate"||k[0]==="Company"||k[0]==="CompletedBy")?VAL:TGT; if(k.length===3) T[k[0]][+k[1]][k[2]]=el.value; else T[k[0]]=el.value; });
 }
 function wire(){
   E("bk").onclick=function(){ if(confirm("Leave this form? What you entered will be lost.")) home(); };
-  A.querySelectorAll("[data-ck] button").forEach(function(b){ b.onclick=function(){ var s=b.parentNode; VAL[s.getAttribute("data-ck")][+s.getAttribute("data-i")]=b.textContent; s.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b);}); }; });
-  A.querySelectorAll("[data-add]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); VAL[b.getAttribute("data-add")].push({}); draw(); }; });
-  A.querySelectorAll("[data-rm]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); VAL[b.getAttribute("data-rm")].splice(+b.getAttribute("data-i"),1); draw(); }; });
+  A.querySelectorAll("[data-ck] button").forEach(function(b){ b.onclick=function(){ var s=b.parentNode; TGT[s.getAttribute("data-ck")][+s.getAttribute("data-i")]=b.textContent; s.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b);}); }; });
+  A.querySelectorAll("[data-add]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); TGT[b.getAttribute("data-add")].push({}); draw(); }; });
+  A.querySelectorAll("[data-rm]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); TGT[b.getAttribute("data-rm")].splice(+b.getAttribute("data-i"),1); draw(); }; });
   A.querySelectorAll("[data-px]").forEach(function(b){ b.onclick=function(){ collect(); sigSave(); PH.splice(+b.getAttribute("data-px"),1); draw(); }; });
   if(E("ph")) E("ph").onchange=async function(){ collect(); sigSave(); var fs=[].slice.call(this.files,0,4-PH.length); for(var i=0;i<fs.length;i++){ try{ PH.push(await shrink(fs[i])); }catch(e){} } draw(); };
   sigPad(); E("sigc").onclick=function(){ SIG=null; sigPad(); };
-  E("sub").onclick=submit;
+  E("sub").onclick=MODE==="close"?finish:submit;
 }
 /* signature pad */
 var SC=null, inked=false;
@@ -189,35 +252,54 @@ function sigSave(){ if(SC&&inked){ var o=document.createElement("canvas"); o.wid
 /* photos: shrink until each fits in one list field */
 function shrink(file){ return new Promise(function(ok,no){ var fr=new FileReader(); fr.onload=function(){ var im=new Image(); im.onload=function(){ var max=1600,q=.72,out; for(var t=0;t<8;t++){ var s=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); out=c.toDataURL("image/jpeg",q); if(out.length<140000) return ok(out); max=Math.round(max*.82); q=Math.max(.4,q-.07); } ok(out); }; im.onerror=no; im.src=fr.result; }; fr.onerror=no; fr.readAsDataURL(file); }); }
 
-function report(d,v,sig){
-  var row=function(l,x){return'<tr><th>'+esc(l)+'</th><td>'+esc(x||"—")+'</td></tr>';};
-  var h='<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font:14px Arial,sans-serif;color:#1c2230;margin:16px}h1{font-size:18px;margin:0;color:#8f0f14}h2{font-size:14px;margin:16px 0 6px;color:#8f0f14}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9dde3;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f6f7f9;width:38%}.ct th{width:auto}.legal{font-size:11px;color:#5d6675;margin-top:16px}</style></head><body>'+
-   '<div style="border-bottom:3px solid #d7191f;padding-bottom:8px;margin-bottom:10px"><b style="font-size:16px">BASSETT CONSTRUCTION</b><h1>'+esc(d.name)+'</h1></div><table>'+
-   row("Job",jobLabel())+row("Date",v.FormDate)+row("Company",v.Company)+row("Completed by",v.CompletedBy)+row("Submitted by (sign-in)",acct.username);
-  d.fields.forEach(function(f){ if(f.t!=="CK"&&f.t!=="R") h+=row(f.l||f.n,v[f.n]); });
-  h+='</table>';
-  d.fields.forEach(function(f){
-    if(f.t==="CK") h+='<h2>'+esc(f.l)+'</h2><table>'+f.items.map(function(it,i){return'<tr><td>'+esc(it)+'</td><td style="width:70px;font-weight:bold">'+esc(v[f.n][i]||"—")+'</td></tr>';}).join("")+'</table>';
-    if(f.t==="R"){ var rs=v[f.n].filter(function(r){return Object.keys(r).some(function(k){return r[k];});}); h+='<h2>'+esc(f.l)+'</h2>'+(rs.length?'<table class="ct"><tr>'+f.f.map(function(s){return'<th>'+esc(s.l||s.n)+'</th>';}).join("")+'</tr>'+rs.map(function(r){return'<tr>'+f.f.map(function(s){return'<td>'+esc(r[s.n]||"")+'</td>';}).join("")+'</tr>';}).join("")+'</table>':'<p>None entered.</p>'); }
+function section(fields,v){
+  var row=function(l,x){return'<tr><th>'+esc(l)+'</th><td>'+esc(x||"—")+'</td></tr>';}, h='<table>';
+  fields.forEach(function(f){ if(f.t!=="CK"&&f.t!=="R") h+=row(f.l||f.n,v[f.n]); }); h+='</table>';
+  fields.forEach(function(f){
+    if(f.t==="CK") h+='<h2>'+esc(f.l)+'</h2><table>'+f.items.map(function(it,i){return'<tr><td>'+esc(it)+'</td><td style="width:70px;font-weight:bold">'+esc((v[f.n]||{})[i]||"—")+'</td></tr>';}).join("")+'</table>';
+    if(f.t==="R"){ var rs=(v[f.n]||[]).filter(function(r){return Object.keys(r).some(function(k){return r[k];});}); h+='<h2>'+esc(f.l)+'</h2>'+(rs.length?'<table class="ct"><tr>'+f.f.map(function(s){return'<th>'+esc(s.l||s.n)+'</th>';}).join("")+'</tr>'+rs.map(function(r){return'<tr>'+f.f.map(function(s){return'<td>'+esc(r[s.n]||"")+'</td>';}).join("")+'</tr>';}).join("")+'</table>':'<p>None entered.</p>'); }
   });
-  h+='<h2>Signature</h2>'+(sig?'<img src="'+sig+'" style="max-width:320px;border:1px solid #d9dde3">':'')+'<p>Photos: '+PH.length+(PH.length?' (attached to the email copy and kept with the record)':'')+'</p>';
+  return h;
+}
+function report(d,v,sig,photos,cv,csig,status){
+  var row=function(l,x){return'<tr><th>'+esc(l)+'</th><td>'+esc(x||"—")+'</td></tr>';};
+  var badge=status==="Open"?'<span style="background:#fef3c7;color:#92400e;font-weight:bold;padding:2px 8px;border-radius:10px;font-size:12px">OPEN</span>':status==="Closed"?'<span style="background:#dcfce7;color:#166534;font-weight:bold;padding:2px 8px;border-radius:10px;font-size:12px">CLOSED</span>':'';
+  var h='<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font:14px Arial,sans-serif;color:#1c2230;margin:16px}h1{font-size:18px;margin:0;color:#8f0f14}h2{font-size:14px;margin:16px 0 6px;color:#8f0f14}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9dde3;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f6f7f9;width:38%}.ct th{width:auto}.legal{font-size:11px;color:#5d6675;margin-top:16px}</style></head><body>'+
+   '<div style="border-bottom:3px solid #d7191f;padding-bottom:8px;margin-bottom:10px"><b style="font-size:16px">BASSETT CONSTRUCTION</b><h1>'+esc(d.name)+' '+badge+'</h1></div><table>'+
+   row("Job",jobLabel())+row("Date",v.FormDate)+row("Company",v.Company)+row("Completed by",v.CompletedBy)+row("Submitted by (sign-in)",acct.username)+'</table>'+section(d.fields,v)+
+   '<h2>'+(d.close?"Opening signature":"Signature")+'</h2>'+(sig?'<img src="'+sig+'" style="max-width:320px;border:1px solid #d9dde3">':'')+'<p>Photos: '+photos+(photos?' (attached to the email copy and kept with the record)':'')+'</p>';
+  if(d.close&&cv){ h+='<div style="border-top:3px solid #d7191f;margin-top:18px;padding-top:4px"><h1 style="font-size:16px">Close-out</h1></div>'+section(d.close,cv)+'<h2>Close-out signature</h2>'+(csig?'<img src="'+csig+'" style="max-width:320px;border:1px solid #d9dde3">':''); }
+  else if(d.close) h+='<p style="background:#fef3c7;padding:8px 10px;border-radius:6px"><b>Permit is open.</b> Close-out not yet completed.</p>';
   return h+'<p class="legal">'+esc(LEGAL)+'</p></body></html>';
 }
+function missing(fields,V){ var m=[]; fields.forEach(function(f){ if(f.req&&!V[f.n]) m.push(f.l||f.n); if(f.t==="CK"&&f.req&&Object.keys(V[f.n]||{}).length<f.items.length) m.push(f.l); }); return m; }
 async function submit(){
-  collect(); sigSave(); var d=F[CUR], msg=E("msg"), miss=[];
+  collect(); sigSave(); var d=F[CUR], msg=E("msg"), miss=[], staged=!!d.close;
   if(!VAL.Company) miss.push("Company"); if(!VAL.CompletedBy) miss.push("Completed by"); if(!VAL.FormDate) miss.push("Date");
-  d.fields.forEach(function(f){ if(f.req&&!VAL[f.n]) miss.push(f.l||f.n); });
+  miss=miss.concat(missing(d.fields,VAL));
   if(!SIG) miss.push("Signature"); if(!E("cert").checked) miss.push("the certification checkbox");
   if(miss.length){ msg.className="sm err"; msg.textContent="Please fill in: "+miss.join(", "); return; }
-  var data={}; d.fields.forEach(function(f){ data[f.n]=VAL[f.n]; });
+  var data={FormDate:VAL.FormDate,Company:VAL.Company,CompletedBy:VAL.CompletedBy}; d.fields.forEach(function(f){ data[f.n]=VAL[f.n]; });
   var fields={Title:d.name+" — "+ctx.job, JobNo:ctx.job, JobName:ctx.jn||"", FormType:CUR, FormName:d.name, Company:VAL.Company, CompletedBy:VAL.CompletedBy, FormDate:VAL.FormDate,
-    Data:JSON.stringify(data), Signature:SIG, ReportHTML:report(d,VAL,SIG)};
+    Status:staged?"Open":"Submitted", Data:JSON.stringify(data), Signature:SIG, ReportHTML:report(d,VAL,SIG,PH.length,null,null,staged?"Open":"")};
   PH.forEach(function(p,i){ fields["Photo"+(i+1)]=p; });
   E("sub").disabled=true; msg.className="sm mut"; msg.textContent="Submitting…";
   try{ await gx("POST",SITEP,{fields:fields}); }
   catch(e){ E("sub").disabled=false; msg.className="sm err"; msg.textContent="Not submitted: "+e.message; return; }
   ctx.co=VAL.Company; try{localStorage.setItem("bcsf_ctx",JSON.stringify(ctx));}catch(e){}
-  A.innerHTML='<div class="card"><h2 class="ok">&#10003; Submitted</h2><p>Your '+esc(d.name)+' for job '+esc(jobLabel())+' was received. A copy is being emailed to <b>'+esc(acct.username)+'</b>, and Bassett Construction has its copy.</p><button class="btn" id="hm">Back to forms</button></div>';
+  A.innerHTML='<div class="card"><h2 class="ok">&#10003; '+(staged?"Permit opened":"Submitted")+'</h2><p>Your '+esc(d.name)+' for job '+esc(jobLabel())+(staged?' is <b>open</b>. Bassett can see it now. When the work and watch time are done, come back here and tap <b>Close out</b> under My forms.':' was received.')+' A copy is being emailed to <b>'+esc(acct.username)+'</b>, and Bassett Construction has its copy.</p><button class="btn" id="hm">Back to forms</button></div>';
+  E("hm").onclick=function(){ start(); };
+}
+async function finish(){
+  collect(); sigSave(); var d=F[CUR], msg=E("msg"), miss=missing(d.close,CV);
+  if(!SIG) miss.push("Close-out signature"); if(!E("cert").checked) miss.push("the certification checkbox");
+  if(miss.length){ msg.className="sm err"; msg.textContent="Please fill in: "+miss.join(", "); return; }
+  var photos=[1,2,3,4].filter(function(i){ return /^data:image/.test(REC["Photo"+i]||""); }).length;
+  var fields={Status:"Closed", ClosedAt:new Date().toISOString(), CloseData:JSON.stringify(CV), CloseSignature:SIG, ReportHTML:report(d,VAL,REC.Signature,photos,CV,SIG,"Closed")};
+  E("sub").disabled=true; msg.className="sm mut"; msg.textContent="Closing out…";
+  try{ await gx("PATCH",SITEP+"/"+REC.id+"/fields",fields); }
+  catch(e){ E("sub").disabled=false; msg.className="sm err"; msg.textContent="Not saved: "+e.message; return; }
+  A.innerHTML='<div class="card"><h2 class="ok">&#10003; Permit closed</h2><p>Your '+esc(d.name)+' for job '+esc(jobLabel())+' is closed out. The final copy is being emailed to <b>'+esc(acct.username)+'</b>, and Bassett Construction has it.</p><button class="btn" id="hm">Back to forms</button></div>';
   E("hm").onclick=function(){ start(); };
 }
 })();
