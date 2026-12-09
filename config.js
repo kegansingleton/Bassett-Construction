@@ -20,6 +20,7 @@ window.APP = {
      Subs (guests) get rights to that one list and can only see the items they created. */
   subSite: "bassettconstruction.sharepoint.com,f3e34f01-d713-4549-812d-e64faba8f5c8,79a3b861-4774-4815-92dc-5ccf0b966746",
   subDropList: "422f3cc6-03f7-497b-afd3-2484c6f14406",
+  subPunchList: "5833c967-36ef-47a3-a18c-fb92374d70b6",
 
   /* Starting roles (the Employee Setup page takes over once people are loaded) */
   owners: ["rosss@bassettconstruction.net", "kegan@bassettconstruction.net"],
