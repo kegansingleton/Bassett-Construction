@@ -61,7 +61,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
 <div id="gate" class="gate"><div class="box">
   <img src="/logo.png" alt="Bassett Construction" style="height:74px;width:auto;background:#fff;border-radius:12px;padding:8px 12px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.25)">
   <h1>Bassett Construction</h1>
-  <p>Job Setup. Sign in to load a job's phase &amp; line codes from a Viewpoint task schedule.</p>
+  <p>Job Setup. Sign in to load a job's estimate (budget and timecard phase codes) from Viewpoint.</p>
   <button id="signin">Sign in with Microsoft</button>
   <div id="gateMsg" style="margin-top:14px;font-size:13px;opacity:.9"></div>
 </div></div>
@@ -70,7 +70,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
   <div style="display:flex;align-items:center;gap:12px">
     <img src="/logo.png" alt="Bassett Construction" style="height:38px;width:auto;background:#fff;border-radius:8px;padding:4px 6px;box-shadow:0 1px 3px rgba(0,0,0,.2);flex:0 0 auto">
     <div>
-      <h1>Job Setup — Task Schedule Loader</h1>
+      <h1>Job Setup</h1>
       <div class="who" id="who"></div>
     </div>
   </div>
@@ -78,11 +78,11 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
 
 <div class="wrap" id="app" style="display:none">
   <div class="card">
-    <h2>Load a job's task schedule</h2>
-    <p class="help">Export the <b>VM JC Task Schedule</b> for a job from Viewpoint as a CSV, then drop it below. This reads the job number, phases, and line codes automatically and loads them so foremen can pick them on their timecards. Re-drop a newer export any time to refresh a job.</p>
+    <h2>Load a job's estimate</h2>
+    <p class="help">In Viewpoint run <b>PM Project Original Estimate by Phase</b> for one job or many, export it as a CSV and drop it below. It loads each job's budget (labor, material, subs, equipment and other, by phase) and makes the Labor phases the phase codes crews pick on their timecards. New jobs are added to the job list. Drop a newer export any time: the budget is replaced and % complete on existing phases is kept.</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".csv,text/csv">
-      <div><b>Drop the task schedule CSV here</b><br><span class="mut">or tap to choose a file</span></div>
+      <div><b>Drop the estimate CSV here</b><br><span class="mut">or tap to choose a file</span></div>
     </label>
     <div class="msg info" id="parseMsg" style="display:none"></div>
   </div>
@@ -106,7 +106,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
     <div class="stat" id="stat"></div>
     <div id="phasePills"></div>
     <div class="preview"><table id="previewTbl"></table></div>
-    <button class="btn" id="loadBtn">Load this job into SharePoint</button>
+    <button class="btn" id="loadBtn">Load this job</button>
     <div class="bar" id="bar"><i></i></div>
     <div class="msg" id="msg"></div>
   </div>
@@ -214,7 +214,42 @@ function clean(s){return (s||"").replace(/\s+/g," ").trim();}
 function hrs(v){ var n=parseFloat(String(v==null?"":v).replace(/[^0-9.\-]/g,"")); return isNaN(n)?0:n; }
 
 /* ===== EXTRACT job/phase/line from Viewpoint export ===== */
+/* ===== Bassett: Viewpoint "PM Project Original Estimate by Phase" CSV =====
+   Every row carries the report title in column 1; the job is "   2503.  SDCEA - Westcliffe Expansion" in column 8.
+   All lines go to the Job Budget list; Labor (cost type 1) phases become the timecard phase codes. */
+function extractEstimate(rows){
+  var J={}, num=function(v){ return +String(v||"").replace(/[,$\s]/g,"")||0; };
+  rows.forEach(function(r){
+    if(String(r[0]||"").replace(/^﻿/,"").indexOf("PM Project Original Estimate")!==0||!r[9]) return;
+    var mj=/^\s*(\S+)\s+(.*?)\s*$/.exec(r[7]||""); if(!mj) return;
+    var no=mj[1], nm=mj[2], code=String(r[9]).replace(/\s+$/,"");
+    var j=J[no]||(J[no]={name:nm, seen:{}, rows:[], budget:[]});
+    var b={JobNo:no, JobName:nm, PhaseCode:code, PhaseDesc:clean(r[10]), CostTypeNo:String(r[11]||"").trim(), CostType:clean(r[12]), Hours:num(r[13]), Units:num(r[14]), UM:clean(r[15]), Cost:num(r[16])};
+    j.budget.push(b);
+    if(b.CostTypeNo==="1"&&!j.seen[code]){ j.seen[code]=1; var d=b.PhaseDesc.replace(/\s*-\s*Labor$/i,""); j.rows.push({phase:code, pdesc:d, line:"", ldesc:d, budget:String(b.Hours||"")}); }
+  });
+  return J;
+}
+function money0(n){ return "$"+Math.round(+n||0).toLocaleString("en-US"); }
+async function loadBudget(token, jn, job, msg){
+  var rel="/sites/"+SITE_ID+"/lists/"+APP.list("budget")+"/items", stamp=new Date().toISOString(), old=[];
+  var url="https://graph.microsoft.com/v1.0"+rel+"?$expand=fields($select=JobNo)&$top=999";
+  while(url){
+    var j=await fetch(url,{headers:{Authorization:"Bearer "+token,Prefer:"HonorNonIndexedQueriesWarningMayFailRandomly"}}).then(function(r){return r.json();});
+    if(j.error) throw new Error("Couldn't read the Job Budget list: "+j.error.message);
+    (j.value||[]).forEach(function(it){ if(it.fields&&String(it.fields.JobNo)===jn) old.push(it.id); });
+    url=j["@odata.nextLink"]||null;
+  }
+  var reqs=old.map(function(id){ return {method:"DELETE",url:rel+"/"+id}; }).concat(job.budget.map(function(b){ return {method:"POST",url:rel,headers:{"Content-Type":"application/json"},body:{fields:Object.assign({Title:b.PhaseCode,LoadedAt:stamp},b)}}; }));
+  for(var s=0;s<reqs.length;s+=20){
+    var part=reqs.slice(s,s+20).map(function(q,i){ q.id=String(i); return q; });
+    var resp=await graphBatch(token,part), bad=resp.filter(function(r){return r.status>=300;});
+    if(bad.length) throw new Error("Budget write failed ("+bad[0].status+"): "+JSON.stringify(bad[0].body).slice(0,180));
+    msg.textContent="Loading "+jn+" budget — "+Math.min(s+20,reqs.length)+"/"+reqs.length;
+  }
+}
 function extract(rows){
+  if(rows.some(function(r){ return String(r[0]||"").replace(/^\uFEFF/,"").indexOf("PM Project Original Estimate")===0; })) return extractEstimate(rows);
   if(rows.length && String(rows[0][0]||"").indexOf("JC Cost Type Phases")===0){
     /* Bassett: phase kept exactly as Viewpoint shows it ("0100. 5."), no separate line number */
     var J={};
@@ -268,7 +303,7 @@ function handleFile(f){
       var rows=parseCSV(reader.result);
       var jobs=extract(rows);
       var jobNos=Object.keys(jobs);
-      if(jobNos.length===0){ pm.className="msg err"; pm.textContent="Couldn't find phase/line rows in that file. Make sure it's Viewpoint's JC Cost Type Phases report, exported as CSV."; return; }
+      if(jobNos.length===0){ pm.className="msg err"; pm.textContent="Couldn't find phase/line rows in that file. Make sure it's Viewpoint's PM Project Original Estimate by Phase report, exported as CSV."; return; }
       PARSED=jobs;
       pm.className="msg ok"; pm.textContent="Parsed "+f.name+" ✓";
       renderPreview(jobs);
@@ -285,13 +320,13 @@ function renderPreview(jobs){
   document.getElementById("stat").innerHTML=
     '<div><b>'+jobNos.length+'</b><span>Job'+(jobNos.length>1?'s':'')+'</span></div>'+
     '<div><b>'+Object.keys(allPhases).length+'</b><span>Phases</span></div>'+
-    '<div><b>'+totalRows+'</b><span>Phase/line rows</span></div>';
+    '<div><b>'+totalRows+'</b><span>Labor phases for timecards</span></div>'+(jobNos.some(function(jn){return jobs[jn].budget;})?'<div><b>'+money0(jobNos.reduce(function(t,jn){return t+(jobs[jn].budget||[]).reduce(function(a,b){return a+b.Cost;},0);},0))+'</b><span>Budgeted cost ('+jobNos.reduce(function(t,jn){return t+(jobs[jn].budget||[]).length;},0)+' lines)</span></div>':'');
   var pills='';
   jobNos.forEach(function(jn){ pills+='<span class="pill">'+jn+' — '+ (jobs[jn].name||'') +'</span>'; });
   document.getElementById("phasePills").innerHTML=pills;
   // table preview (all rows — the box scrolls)
-  var tbl='<tr><th>Job</th><th>Phase</th><th>Phase Desc</th><th>Line</th><th>Line Desc</th></tr>';
-  jobNos.forEach(function(jn){ jobs[jn].rows.forEach(function(x){ tbl+='<tr><td>'+jn+'</td><td>'+x.phase+'</td><td>'+esc(x.pdesc)+'</td><td>'+x.line+'</td><td>'+esc(x.ldesc)+'</td></tr>'; }); });
+  var tbl='<tr><th>Job</th><th>Phase</th><th>Phase Desc</th><th>Budget hrs</th><th></th></tr>';
+  jobNos.forEach(function(jn){ jobs[jn].rows.forEach(function(x){ tbl+='<tr><td>'+jn+'</td><td>'+x.phase+'</td><td>'+esc(x.pdesc)+'</td><td>'+(x.budget||'')+'</td><td></td></tr>'; }); });
   document.getElementById("previewTbl").innerHTML=tbl;
   document.getElementById("msg").style.display="none";
 }
@@ -353,9 +388,10 @@ document.getElementById("loadBtn").onclick=async function(){
         done+=chunk.length;
         fill.style.width=Math.round(done/totalRows*100)+"%";
       }
+      if(job.budget) await loadBudget(token, jn, job, msg);
     }
     msg.className="msg ok";
-    msg.innerHTML="✓ Loaded "+jobNos.join(", ")+" — "+upd+" phase/line rows updated (% complete kept), "+add+" new rows added.";
+    msg.innerHTML="✓ Loaded "+jobNos.join(", ")+" — "+(jobNos.some(function(jn){return PARSED[jn].budget;})?"budget loaded, ":"")+upd+" timecard phase(s) updated (% complete kept), "+add+" new phase(s) added.";
   }catch(e){ msg.className="msg err"; msg.textContent="Load failed: "+e.message; }
   finally{ btn.disabled=false; }
 };
@@ -374,7 +410,7 @@ async function ensureJob(token, jobsRel, jn, name){
   }
   if(!exists){
     await fetch(GRAPH+LIST.jobs+"/items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
-      body:JSON.stringify({fields:{Title:jn}})});
+      body:JSON.stringify({fields:{Title:jn,JobNo:jn,JobName:name||jn,Active:"Yes"}})});
   }
 }
 
