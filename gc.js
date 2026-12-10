@@ -158,7 +158,7 @@ var M = GC.modules = {
    { n: "WebStatus", l: "Website status", t: "C", o: ["In progress", "Completed"] }, { n: "WebBlurb", l: "Website description (1–2 sentences)", t: "M" }, { n: "WebPhoto", l: "Website photo", t: "P" }],
   cols: ["JobNo", "JobName", "OwnerClient", "PMName", "FinishDate", "WebPublish"], sort: "JobNo", filters: ["Active", "WebPublish"] }
 };
-M.budget = { title: "Job Budgets", list: "Job Budget", group: "Office", who: ["owner", "admin", "pm"], custom: "budget", needs: ["timecards"],
+M.budget = { title: "Job Budgets", list: "Job Budget", group: "Office", who: [], /* loaded from Job Setup; kept for the forecast and dashboard */ custom: "budget", needs: ["timecards"],
   blurb: "Original estimate by phase and cost type, loaded from Viewpoint. Feeds the revenue forecast.",
   fields: [{ n: "JobNo", t: "T", idx: 1 }, { n: "JobName", t: "T" }, { n: "PhaseCode", t: "T" }, { n: "PhaseDesc", t: "T" }, { n: "CostTypeNo", t: "T" }, { n: "CostType", t: "T" }, { n: "Hours", t: "N" }, { n: "Units", t: "N" }, { n: "UM", t: "T" }, { n: "Cost", t: "N" }, { n: "LoadedAt", t: "T" }] };
 M.forecast = { title: "Revenue Forecast", group: "Office", who: ["owner"], custom: "forecast", needs: ["budget", "timecards"],
