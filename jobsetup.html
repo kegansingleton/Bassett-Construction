@@ -87,20 +87,6 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
     <div class="msg info" id="parseMsg" style="display:none"></div>
   </div>
 
-  <div class="or">— or —</div>
-
-  <div class="card">
-    <h2>Set up a Q, S, or T job by hand</h2>
-    <p class="help">These jobs all use the same standard phase codes — no export needed. Type the job number and name and it loads them. You can fine-tune the codes for any job later in SharePoint.</p>
-    <div class="codes" id="genCodes"></div>
-    <label>Job number</label>
-    <input type="text" id="mJobNo" placeholder="e.g. 26Q-231">
-    <label>Job name</label>
-    <input type="text" id="mJobName" placeholder="e.g. Smith Building RTU Replacement">
-    <button class="btn" id="manualBtn" style="margin-top:14px">Set up with standard codes</button>
-    <div class="msg" id="manualMsg" style="display:none"></div>
-  </div>
-
   <div class="card" id="previewCard" style="display:none">
     <h2>Review before loading</h2>
     <div class="stat" id="stat"></div>
@@ -113,7 +99,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;lett
 
   <div class="card" id="detailsCard">
     <h2>Job details</h2>
-    <p class="help">Pick a job to set its dates, files link, PM, GC, and address — or archive it when it's closed. Archived jobs drop off timecards, the manpower chart, and the task schedule (history stays). These feed the portal's Field Files.</p>
+    <p class="help">Pick a job to set its dates, files link, PM, GC, and address — or archive it when it's closed. Archived jobs drop off timecards, and the manpower chart (history stays). These feed the portal's Field Files.</p>
     <label>Job</label>
     <select id="dJob"><option value="">Loading jobs…</option></select>
     <div id="dFields" style="display:none;margin-top:6px">
@@ -475,7 +461,7 @@ document.getElementById("dSave").onclick=async function(){
 document.getElementById("dArchive").onclick=async function(){
   var i=document.getElementById("dJob").value; if(i==="") return;
   var x=JOBSDATA[+i], to=isArch(x.f.Archive)?"No":"Yes";
-  if(to==="Yes" && !confirm("Archive "+(x.f.Title||"")+"?\nIt drops off timecards, the manpower chart, and the task schedule. History stays, and you can un-archive anytime.")) return;
+  if(to==="Yes" && !confirm("Archive "+(x.f.Title||"")+"?\nIt drops off timecards, and the manpower chart. History stays, and you can un-archive anytime.")) return;
   this.disabled=true;
   try{ var token=await getToken();
     var r=await fetch(GRAPH+LIST.jobs+"/items/"+x.id+"/fields",{method:"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({Archive:to})});
@@ -486,8 +472,8 @@ document.getElementById("dArchive").onclick=async function(){
 };
 
 /* ===== MANUAL ENTRY (Q/S/T standard codes) ===== */
-(function(){ var el=document.getElementById("genCodes"); if(el) el.innerHTML=GENERIC_PHASES.map(function(p){return '<span>'+p+'</span>';}).join(""); })();
-document.getElementById("manualBtn").onclick=function(){
+(function(){ return; var el=document.getElementById("genCodes"); if(el) el.innerHTML=GENERIC_PHASES.map(function(p){return '<span>'+p+'</span>';}).join(""); })();
+if(document.getElementById("manualBtn")) document.getElementById("manualBtn").onclick=function(){
   var jn=(document.getElementById("mJobNo").value||"").trim();
   var nm=(document.getElementById("mJobName").value||"").trim();
   var mm=document.getElementById("manualMsg");
