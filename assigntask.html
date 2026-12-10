@@ -526,7 +526,7 @@ function render(){
     if(!body) body='<div class="empty" style="padding:10px 2px;text-align:left">'+(byPerson?'Nothing open':'No open action items')+(g.done?' — tick "show completed" to see what got done.':'.')+'</div>';
     if(byPerson) return '<div class="job"><div class="jh"><div class="jname">'+title+'</div><div>'+pills+'</div></div><div class="jbody">'+body+'</div></div>';
     var jid="job-"+String(k).replace(/[^A-Za-z0-9_-]/g,"_");
-    return '<div class="job" id="'+jid+'"><div class="jh"><div class="jname">'+title+'</div><div>'+pills+'</div>'+(k!=="__GENERAL__"&&!isSection(k)?'<a class="tslink" href="/taskschedule.html?job='+encodeURIComponent(g.no||k)+'" target="_blank" rel="noopener" title="Budget vs earned hours for this job">&#128202; Task schedule</a>':'')+'<button class="addbtn'+(OPEN_ADD[k]?" on":"")+'" data-k="'+esc(k)+'">'+(OPEN_ADD[k]?"&times; Close":"+ Add item")+'</button></div>'+
+    return '<div class="job" id="'+jid+'"><div class="jh"><div class="jname">'+title+'</div><div>'+pills+'</div>'+''+'<button class="addbtn'+(OPEN_ADD[k]?" on":"")+'" data-k="'+esc(k)+'">'+(OPEN_ADD[k]?"&times; Close":"+ Add item")+'</button></div>'+
       qaddHtml(k,g.no||"",g.name||"")+
       '<div class="jgrid"><div class="jbody">'+body+'</div>'+(k==="__GENERAL__"||isSection(k)?'':laPanel(k))+'</div>'+rnPanel(k)+'</div>';
   }).join("");
