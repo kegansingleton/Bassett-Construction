@@ -47,7 +47,6 @@ window.APP = {
     subs:      { h: "/gc.html#subs",       i: "&#127959;", n: "Subcontractors",     s: "Directory and insurance" },
     employees: { h: "/employees.html",     i: "&#128100;", n: "Employee Setup",     s: "Drop the Vista CSV, set roles" },
     mytasks:   { h: "/mytasks.html",       i: "&#128204;", n: "My Items",           s: "Everything assigned to you" },
-    budgets:   { h: "/gc.html#budget",     i: "&#128181;", n: "Job Budgets",        s: "Load Viewpoint estimate; sets timecard phases", w: "pm" },
     forecast:  { h: "/gc.html#forecast",   i: "&#128200;", n: "Revenue Forecast",   s: "FY Apr–Mar: revenue, cost, margin", w: "owner" },
     subaccess: { h: "/gc.html#subaccess",  i: "&#128273;", n: "Sub Forms Access",   s: "Add / remove sub emails per job" },
     subforms:  { h: "/gc.html#subforms",   i: "&#128203;", n: "Sub Safety & QC Forms", s: "Hot work, firestop, permits, JHAs" },
@@ -59,7 +58,7 @@ window.APP = {
     ["Safety & training", ["subforms", "toolbox", "incident", "closecall", "training", "certs", "sds"]],
     ["HR & documents", ["absence", "writeup", "sop"]],
     ["Management", ["dashboard", "forecast", "compliance", "lareview", "bids", "fleetfuel"]],
-    ["Office setup", ["employees", "tcadmin", "jobsetup", "budgets", "phasecodes", "subs", "webjobs"]]
+    ["Office setup", ["employees", "tcadmin", "jobsetup", "phasecodes", "subs", "webjobs"]]
   ],
   myday: {
     owner:   { t: "Owner",   k: ["dashboard", "mytasks", "actions", "compliance", "changes", "schedule"] },
