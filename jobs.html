@@ -114,7 +114,7 @@ function render(){
   E("list").innerHTML=h;
   Array.prototype.forEach.call(document.querySelectorAll(".jb .tg"),function(b){ b.onclick=function(){ var id=b.closest(".jb").getAttribute("data-id"), r=ROWS.filter(function(x){return x.id===id;})[0], f=b.getAttribute("data-f"); save(r,f,yes(r.f[f])?"No":"Yes",b); }; });
   Array.prototype.forEach.call(document.querySelectorAll(".jb .ar"),function(b){ b.onclick=function(){ var id=b.closest(".jb").getAttribute("data-id"), r=ROWS.filter(function(x){return x.id===id;})[0], to=yes(r.f.Archive)?"No":"Yes";
-    if(to==="Yes" && !confirm("Close "+r.no+" "+r.name+"?\n\nIt drops off timecards, pick lists, the manpower chart and task schedule. History stays — reopen it anytime with \"show closed\".")) return;
+    if(to==="Yes" && !confirm("Close "+r.no+" "+r.name+"?\n\nIt drops off timecards, pick lists and the manpower chart. History stays — reopen it anytime with \"show closed\".")) return;
     save(r,"Archive",to,b,true); }; });
 }
 var tt=null;
