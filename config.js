@@ -50,6 +50,7 @@ window.APP = {
     forecast:  { h: "/gc.html#forecast",   i: "&#128200;", n: "Revenue Forecast",   s: "FY Apr–Mar: revenue, cost, margin", w: "owner" },
     subaccess: { h: "/gc.html#subaccess",  i: "&#128273;", n: "Sub Forms Access",   s: "Add / remove sub emails per job" },
     subforms:  { h: "/gc.html#subforms",   i: "&#128203;", n: "Sub Safety & QC Forms", s: "Hot work, firestop, permits, JHAs" },
+    review:    { h: "/review.html",        i: "&#128269;", n: "Admin Review",       s: "Problem reports; review and correct reports (logged)", w: "admin" },
     webjobs:   { h: "/gc.html#jobs",       i: "&#127760;", n: "Jobs & Website",     s: "Publish projects to the site" }
   },
   sections: [
@@ -57,12 +58,12 @@ window.APP = {
     ["Project", ["actions", "mytasks", "rfis", "submittals", "changes", "meetings", "transmittal", "files", "curjobs"]],
     ["Safety & training", ["subforms", "toolbox", "incident", "closecall", "training", "certs", "sds"]],
     ["HR & documents", ["absence", "writeup", "sop"]],
-    ["Management", ["dashboard", "forecast", "compliance", "lareview", "bids", "fleetfuel"]],
+    ["Management", ["review", "dashboard", "forecast", "compliance", "lareview", "bids", "fleetfuel"]],
     ["Office setup", ["employees", "tcadmin", "jobsetup", "phasecodes", "subs", "webjobs"]]
   ],
   myday: {
-    owner:   { t: "Owner",   k: ["dashboard", "mytasks", "actions", "compliance", "changes", "schedule"] },
-    office:  { t: "Office",  k: ["tcadmin", "mytasks", "employees", "subs", "compliance", "actions"] },
+    owner:   { t: "Owner",   k: ["dashboard", "review", "mytasks", "compliance", "changes", "schedule"] },
+    office:  { t: "Office",  k: ["tcadmin", "review", "mytasks", "employees", "subs", "compliance"] },
     pm:      { t: "PM",      k: ["mytasks", "actions", "schedule", "rfis", "changes", "meetings"] },
     foreman: { t: "Super",   k: ["gcdaily", "timecard", "mytasks", "gate", "punch", "schedule"] }
   },
