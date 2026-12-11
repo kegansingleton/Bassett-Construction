@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#8f0f14">
+<title>Bassett Construction — Subs Onsite</title>
+<style>
+:root{--r:#d7191f;--r2:#8f0f14;--ink:#1f2937;--mut:#6b7280;--line:#e5e7eb;--bg:#f4f5f7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--r),var(--r2));color:#fff;padding:12px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header img{height:38px;background:#fff;border-radius:8px;padding:4px 8px}
+header h1{margin:0;font-size:19px}header .sub{font-size:12.5px;opacity:.9}
+header a{color:#fff;font-weight:700;font-size:13px;margin-left:auto;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:9px;padding:7px 11px;text-decoration:none}
+.wrap{max-width:1300px;margin:0 auto;padding:12px 14px 60px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.controls label{font-size:12px;color:var(--mut);font-weight:700;display:flex;align-items:center;gap:6px}
+.controls input,.controls select{padding:7px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}
+.btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:8px 12px;font-size:13.5px;font-weight:700;cursor:pointer;color:var(--ink)}
+.btn.red{background:var(--r);border-color:var(--r);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 4px;font-size:16px;color:var(--r2)}
+.mut{color:var(--mut)}.sm{font-size:12.5px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--mut);background:#f9fafb}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.job td{background:#fdf2f2;font-weight:700;color:var(--r2)}
+.chip{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px}
+.chip.red{background:#fee2e2;color:#991b1b}.chip.amber{background:#fef3c7;color:#92400e}.chip.green{background:#dcfce7;color:#166534}.chip.grey{background:#eef0f3;color:#475467}
+.tabs{display:flex;gap:6px;margin:0 0 10px}.tabs button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer}.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--r),var(--r2));display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center}
+.gate button{background:#fff;color:var(--r2);border:none;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
+@media print{header,.controls,.tabs,.noprint{display:none!important}body{background:#fff}.card{border:none}}
+@media (max-width:700px){table{font-size:12.5px}th,td{padding:6px 5px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
+<link rel="icon" type="image/png" href="/favicon-32.png">
+</head>
+<body>
+<div id="gate" class="gate"><div><h1>Subs Onsite</h1><p>Sign in with your Bassett account.</p><button id="signin">Sign in with Microsoft</button></div></div>
+<header><img src="/logo.png" alt="Bassett Construction"><div><h1>Subs Onsite</h1><div class="sub">Which subs were on each job, from gate sign-ins and GC daily reports &bull; check subs' certified payrolls (Davis-Bacon) against it</div></div><a href="/tcadmin.html">&larr; Timecard Admin</a></header>
+<div class="wrap" id="app" style="display:none">
+  <div class="controls">
+    <label>From <input type="date" id="from"></label><label>To <input type="date" id="to"></label>
+    <button class="btn" id="prevWk">&larr; Week</button><button class="btn" id="thisWk">This week</button><button class="btn" id="nextWk">Week &rarr;</button>
+    <label>Job <select id="job"></select></label>
+    <label>Sub <select id="sub"><option value="">All subs</option></select></label>
+    <span style="flex:1"></span>
+    <button class="btn" id="xls">&#11015; Excel</button><button class="btn" id="prt">&#128424;&#65039; Print</button>
+  </div>
+  <div class="tabs noprint"><button class="on" data-t="sum">Summary by sub</button><button data-t="det">Day by day</button></div>
+  <div id="out"><div class="card mut">Loading…</div></div>
+  <p class="mut sm noprint">Crew counts come from the sub foreman's gate sign-in; headcount and hours come from the super's GC daily report. A day flagged <b>check</b> means the two don't agree or only one has the sub — ask the super or the sub before signing off on their certified payroll.</p>
+</div>
+<script src="/roles.js"></script>
+<script>
+var GRAPH="https://graph.microsoft.com/v1.0/sites/"+APP.site+"/lists/", SCOPE="https://graph.microsoft.com/Sites.ReadWrite.All";
+var L={gate:APP.list("gate"),daily:APP.list("gcdaily"),jobs:APP.list("jobs"),emp:APP.list("employees")};
+var msal_i=new msal.PublicClientApplication({auth:{clientId:APP.clientId,authority:"https://login.microsoftonline.com/"+APP.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
+function E(i){return document.getElementById(i);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function pad(n){return (n<10?"0":"")+n;}
+function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
+function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x;}
+function parseISO(s){var p=String(s).slice(0,10).split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
+function weekStart(d){var x=new Date(d);x.setHours(0,0,0,0);return addDays(x,-x.getDay());}
+function md(k){var p=String(k).split("-");return (+p[1])+"/"+(+p[2]);}
+function yes(v){return v===true||v==="Yes"||v==="true"||v==="1";}
+function num(v){return +v||0;}
+function norm(s){return String(s||"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9 ]/g," ").replace(/\b(inc|llc|co|corp|company|ltd|the)\b/g," ").replace(/\s+/g," ").trim();}
+var WD=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function dkey(v){ var s=String(v||""); if(/^\d{4}-\d{2}-\d{2}T/.test(s)){ var d=new Date(s); if(!isNaN(d)) return iso(d); } return s.slice(0,10); }
+async function tok(){ var a=msal_i.getActiveAccount()||msal_i.getAllAccounts()[0]; try{ return (await msal_i.acquireTokenSilent({scopes:[SCOPE],account:a})).accessToken; }catch(e){ msal_i.acquireTokenRedirect({scopes:[SCOPE]}); throw e; } }
+async function pull(list,sel){ var t=await tok(), url=GRAPH+list+"/items?$expand=fields($select="+sel+")&$top=2000", out=[];
+  while(url){ var j=await fetch(url,{headers:{Authorization:"Bearer "+t}}).then(function(r){return r.json();}); if(j.error) throw new Error(j.error.message); (j.value||[]).forEach(function(i){ if(i.fields) out.push(i.fields); }); url=j["@odata.nextLink"]||null; } return out; }
+
+var RAW=null, JOBS={}, VIEW="sum", ROWS=[];
+E("signin").onclick=function(){ msal_i.loginRedirect({scopes:["openid","profile","email",SCOPE]}); };
+msal_i.handleRedirectPromise().then(function(){ var a=msal_i.getAllAccounts()[0]; if(a){ msal_i.setActiveAccount(a); boot(a); } });
+async function boot(a){
+  var me=(a.username||"").toLowerCase(); E("gate").style.display="none";
+  var emps=await pull(L.emp,"LoginEmail,Admin,PM,Owner"), e=emps.filter(function(x){ return String(x.LoginEmail||"").toLowerCase().trim()===me; })[0];
+  if(!(VMR.isOwner(me)||(e&&(yes(e.Admin)||yes(e.PM)||yes(e.Owner))))){ document.body.innerHTML='<div style="max-width:420px;margin:60px auto;text-align:center;font-family:sans-serif">This report is for admins and PMs. <a href="/portal.html">Back to the portal</a></div>'; return; }
+  E("app").style.display="block";
+  var ws=weekStart(new Date()); E("from").value=iso(ws); E("to").value=iso(addDays(ws,6));
+  var shift=function(n){ var f=addDays(parseISO(E("from").value),7*n); f=weekStart(f); E("from").value=iso(f); E("to").value=iso(addDays(f,6)); build(); };
+  E("prevWk").onclick=function(){shift(-1);}; E("nextWk").onclick=function(){shift(1);}; E("thisWk").onclick=function(){ var w=weekStart(new Date()); E("from").value=iso(w); E("to").value=iso(addDays(w,6)); build(); };
+  ["from","to","job","sub"].forEach(function(id){ E(id).onchange=build; });
+  document.querySelectorAll(".tabs button").forEach(function(b){ b.onclick=function(){ document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b);}); VIEW=b.getAttribute("data-t"); show(); }; });
+  E("prt").onclick=function(){ window.print(); }; E("xls").onclick=exportXls;
+  try{
+    var r=await Promise.all([pull(L.jobs,"Title,JobNo,JobName,Active,CertifiedPayroll"),pull(L.gate,"JobNo,VisitDate,PersonName,Company,SignInAs,Headcount,WorkToday,TimeIn,TimeOut"),pull(L.daily,"JobNo,ReportDate,Superintendent,SubsOnSite")]);
+    r[0].forEach(function(j){ var no=String(j.JobNo||j.Title||"").trim(); if(no) JOBS[no]={name:j.JobName||"",cp:yes(j.CertifiedPayroll),active:j.Active!=="No"}; });
+    RAW={gate:r[1],daily:r[2]};
+    var nos=Object.keys(JOBS).filter(function(k){return JOBS[k].active;}).sort();
+    E("job").innerHTML='<option value="__cp">Davis-Bacon / certified payroll jobs</option><option value="">All jobs</option>'+nos.map(function(k){ return '<option value="'+esc(k)+'">'+esc(k+" "+JOBS[k].name)+(JOBS[k].cp?" (DB)":"")+'</option>'; }).join("");
+    if(!nos.some(function(k){return JOBS[k].cp;})) E("job").value="";
+    build();
+  }catch(err){ E("out").innerHTML='<div class="card">Could not load: '+esc(err.message||err)+'</div>'; }
+}
+/* one row per job + day + company, merging the gate log and the daily report */
+function build(){
+  if(!RAW) return; var a=E("from").value, b=E("to").value, jf=E("job").value, by={};
+  var keep=function(no,d){ no=String(no||"").trim(); return d>=a&&d<=b&&(jf===""||(jf==="__cp"?(JOBS[no]&&JOBS[no].cp):no===jf)); };
+  var key=function(no,d,co){ return no+"|"+d+"|"+norm(co); };
+  var get=function(no,d,co){ var k=key(no,d,co); return by[k]||(by[k]={job:no,date:d,company:co,gate:[],daily:null}); };
+  RAW.gate.forEach(function(g){ var d=dkey(g.VisitDate), no=String(g.JobNo||"").trim(); if(!keep(no,d)||g.SignInAs==="Visitor"||g.SignInAs==="Inspector"||g.SignInAs==="Delivery"||!g.Company) return; get(no,d,g.Company).gate.push(g); });
+  RAW.daily.forEach(function(r){ var d=dkey(r.ReportDate), no=String(r.JobNo||"").trim(); if(!keep(no,d)) return; var subs=[]; try{ subs=JSON.parse(r.SubsOnSite||"[]")||[]; }catch(e){}
+    subs.forEach(function(s){ if(!s.Company) return; var x=get(no,d,s.Company); x.daily=x.daily||{head:0,hours:0,work:[],trade:s.Trade||"",super:r.Superintendent||""}; x.daily.head+=num(s.Headcount); x.daily.hours+=num(s.Hours); if(s.Work) x.daily.work.push(s.Work); }); });
+  ROWS=Object.keys(by).map(function(k){ var x=by[k]; x.crew=x.gate.reduce(function(t,g){return t+(num(g.Headcount)||1);},0);
+    x.flag=!x.daily?"Gate only":!x.gate.length?"Daily report only":(x.crew!==x.daily.head?"Crew "+x.crew+" vs "+x.daily.head:""); return x; })
+    .sort(function(p,q){ return p.job.localeCompare(q.job)||p.company.localeCompare(q.company)||p.date.localeCompare(q.date); });
+  var subs={}; ROWS.forEach(function(x){ subs[x.company]=1; }); var cur=E("sub").value;
+  E("sub").innerHTML='<option value="">All subs</option>'+Object.keys(subs).sort().map(function(c){ return '<option'+(c===cur?" selected":"")+'>'+esc(c)+'</option>'; }).join("");
+  show();
+}
+function rowsShown(){ var s=E("sub").value; return ROWS.filter(function(x){ return !s||x.company===s; }); }
+function summary(){ var out={}; rowsShown().forEach(function(x){ var k=x.job+"|"+norm(x.company), o=out[k]||(out[k]={job:x.job,company:x.company,trade:"",days:{},head:0,hours:0,checks:0});
+  o.days[x.date]=1; o.head+=x.daily?x.daily.head:x.crew; o.hours+=x.daily?x.daily.hours:0; if(x.flag) o.checks++; if(x.daily&&x.daily.trade) o.trade=x.daily.trade; });
+  return Object.keys(out).map(function(k){return out[k];}).sort(function(p,q){ return p.job.localeCompare(q.job)||p.company.localeCompare(q.company); }); }
+function show(){
+  var rs=rowsShown(), rng=md(E("from").value)+" – "+md(E("to").value);
+  if(!rs.length){ E("out").innerHTML='<div class="card"><h2>No subs recorded '+esc(rng)+'</h2><p class="mut">Nothing in the gate log or GC daily reports for this range and job. Supers record subs on the GC daily report; sub foremen sign in at the gate.</p></div>'; return; }
+  var h='<div class="card"><h2>Subs onsite '+esc(rng)+'</h2>';
+  if(VIEW==="sum"){
+    var sm=summary(), last="";
+    h+='<table><thead><tr><th>Sub</th><th>Trade</th><th>Days onsite</th><th class="n">Worker-days</th><th class="n">Hours (daily reports)</th><th>Check</th></tr></thead><tbody>';
+    sm.forEach(function(o){ if(o.job!==last){ last=o.job; h+='<tr class="job"><td colspan="6">'+esc(o.job+" "+(JOBS[o.job]?JOBS[o.job].name:""))+(JOBS[o.job]&&JOBS[o.job].cp?' <span class="chip amber">Davis-Bacon</span>':'')+'</td></tr>'; }
+      var ds=Object.keys(o.days).sort(); h+='<tr><td><b>'+esc(o.company)+'</b></td><td>'+esc(o.trade)+'</td><td>'+ds.length+' <span class="mut sm">('+ds.map(function(d){return WD[parseISO(d).getDay()]+" "+md(d);}).join(", ")+')</span></td><td class="n">'+o.head+'</td><td class="n">'+(Math.round(o.hours*100)/100)+'</td><td>'+(o.checks?'<span class="chip red">'+o.checks+' day'+(o.checks===1?"":"s")+' to check</span>':'<span class="chip green">Matches</span>')+'</td></tr>'; });
+    h+='</tbody></table>';
+  } else {
+    h+='<table><thead><tr><th>Date</th><th>Job</th><th>Sub</th><th>Gate sign-in</th><th class="n">Crew (gate)</th><th class="n">Headcount (daily)</th><th class="n">Hours (daily)</th><th>Work</th><th>Check</th></tr></thead><tbody>';
+    rs.forEach(function(x){ h+='<tr><td>'+WD[parseISO(x.date).getDay()]+' '+md(x.date)+'</td><td>'+esc(x.job)+'</td><td><b>'+esc(x.company)+'</b></td><td>'+(x.gate.length?x.gate.map(function(g){ return esc(g.PersonName||"")+(g.TimeIn?' <span class="mut sm">'+esc(g.TimeIn)+(g.TimeOut?"–"+esc(g.TimeOut):"")+'</span>':''); }).join("<br>"):'<span class="mut">—</span>')+'</td><td class="n">'+(x.gate.length?x.crew:"—")+'</td><td class="n">'+(x.daily?x.daily.head:"—")+'</td><td class="n">'+(x.daily?Math.round(x.daily.hours*100)/100:"—")+'</td><td>'+esc(x.daily?x.daily.work.join("; "):x.gate.map(function(g){return g.WorkToday||"";}).filter(Boolean).join("; "))+'</td><td>'+(x.flag?'<span class="chip red">'+esc(x.flag)+'</span>':'<span class="chip green">OK</span>')+'</td></tr>'; });
+    h+='</tbody></table>';
+  }
+  E("out").innerHTML=h+'</div>';
+}
+function loadExcelJS(){ return new Promise(function(res,rej){ if(window.ExcelJS) return res(); var s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; s.onload=res; s.onerror=function(){rej(new Error("Couldn't load the Excel library"));}; document.head.appendChild(s); }); }
+async function exportXls(){
+  try{ await loadExcelJS(); var wb=new ExcelJS.Workbook(), bold={bold:true};
+    var s1=wb.addWorksheet("Summary"); s1.columns=[{header:"Job",width:12},{header:"Job name",width:30},{header:"Sub",width:32},{header:"Trade",width:16},{header:"Days onsite",width:12},{header:"Dates",width:40},{header:"Worker-days",width:12},{header:"Hours (daily reports)",width:20},{header:"Days to check",width:14}];
+    summary().forEach(function(o){ var ds=Object.keys(o.days).sort(); s1.addRow([o.job,JOBS[o.job]?JOBS[o.job].name:"",o.company,o.trade,ds.length,ds.map(md).join(", "),o.head,Math.round(o.hours*100)/100,o.checks]); });
+    var s2=wb.addWorksheet("Day by day"); s2.columns=[{header:"Date",width:12},{header:"Job",width:12},{header:"Sub",width:32},{header:"Gate sign-in",width:28},{header:"Crew (gate)",width:12},{header:"Headcount (daily)",width:16},{header:"Hours (daily)",width:13},{header:"Work",width:44},{header:"Check",width:20}];
+    rowsShown().forEach(function(x){ s2.addRow([parseISO(x.date),x.job,x.company,x.gate.map(function(g){return (g.PersonName||"")+(g.TimeIn?" "+g.TimeIn+(g.TimeOut?"-"+g.TimeOut:""):"");}).join("; "),x.gate.length?x.crew:null,x.daily?x.daily.head:null,x.daily?Math.round(x.daily.hours*100)/100:null,x.daily?x.daily.work.join("; "):"",x.flag||"OK"]); });
+    s2.getColumn(1).numFmt="m/d/yy"; [s1,s2].forEach(function(s){ s.getRow(1).font=bold; s.views=[{state:"frozen",ySplit:1}]; });
+    var buf=await wb.xlsx.writeBuffer(), name="Subs onsite "+E("from").value+" to "+E("to").value+".xlsx";
+    var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  }catch(e){ alert("Excel export failed: "+(e.message||e)); }
+}
+</script>
+<script src="/feedback.js" defer></script>
+</body>
+</html>
