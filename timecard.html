@@ -68,7 +68,7 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 .msg.err{background:#fde8e8;color:#b91c1c;display:block}
 .load{text-align:center;color:var(--mut);padding:30px;font-size:14px}
 .req{color:var(--vm)}
-</style>
+.otseg.site button.on{background:#1f2937;color:#fff;border-color:#1f2937}</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="/favicon-32.png">
@@ -273,7 +273,7 @@ function renderChips(){
   if(arr.length===0){c.innerHTML='<span class="hint">No crew selected yet.</span>';return;}
   arr.forEach(function(e){var s=document.createElement("span");s.className="chip";s.textContent=e.name;c.appendChild(s);});
 }
-function addEntry(){ entries.push({id:eid++,pay:"Regular",ot:false,job:"",jobName:"",phase:"",line:"",hours:"",apply:{}}); }
+function addEntry(){ entries.push({id:eid++,pay:"Regular",ot:false,site:"Onsite",job:"",jobName:"",phase:"",line:"",hours:"",apply:{}}); }
 function opt(v,t,sel){ return '<option value="'+String(v).replace(/"/g,'&quot;')+'"'+(sel===v?" selected":"")+'>'+t+'</option>'; }
 function renderEntries(){
   var wrap=document.getElementById("entries"); wrap.innerHTML="";
@@ -305,11 +305,12 @@ function renderEntries(){
       '<div class="paytabs">'+tabs+'</div>'+
       jobBlock+
       ((OT_COL&&en.pay==="Regular")?'<div class="otrow"><span class="lbl">Hours are</span><div class="otseg"><button type="button" data-ot="0" class="'+(!en.ot?"on":"")+'">Regular</button><button type="button" data-ot="1" class="ot'+(en.ot?" on":"")+'">Overtime</button></div></div>':'')+
-      (en.pay==="Regular"?('<label>Hours <span class="req">*</span> <span class="hint">(0.5 steps)</span></label>'+
+      (en.pay==="Regular"?'<div class="otrow"><span class="lbl">Work was</span><div class="otseg site"><button type="button" data-site="Onsite" class="'+(en.site!=="Offsite"?"on":"")+'">Onsite</button><button type="button" data-site="Offsite" class="'+(en.site==="Offsite"?"on":"")+'">Offsite</button></div></div>':'')+(en.pay==="Regular"?('<label>Hours <span class="req">*</span> <span class="hint">(0.5 steps)</span></label>'+
       '<input type="number" data-f="hours" min="0.5" step="0.5" inputmode="decimal" value="'+(en.hours||"")+'" placeholder="e.g. 8">'):
       '<div class="hint" style="margin:6px 0 2px">No hours — this marks the checked crew as <b>'+en.pay.toLowerCase()+'</b> for the day.</div>')+
       '<div class="applybox"><label>Applies to <span class="req">*</span></label>'+applyMini+'</div>';
     div.querySelectorAll(".paytab").forEach(function(t){t.onclick=function(){en.pay=t.getAttribute("data-p");if(en.pay!=="Regular"){en.ot=false;en.hours="";}renderEntries();renderSummary();};});
+    div.querySelectorAll("[data-site]").forEach(function(b){b.onclick=function(){en.site=b.getAttribute("data-site");renderEntries();};});
     div.querySelectorAll("[data-ot]").forEach(function(b){b.onclick=function(){en.ot=(b.getAttribute("data-ot")==="1");renderEntries();renderSummary();};});
     div.querySelectorAll("[data-f]").forEach(function(el){el.onchange=function(){
       var f=el.getAttribute("data-f"); en[f]=el.value;
@@ -411,7 +412,7 @@ async function submit(){
           EmployeeNumber:n, EmployeeName:crewSel[n].name, PayType:en.pay,
           JobNo:en.pay==="Regular"?en.job:"", JobName:en.pay==="Regular"?en.jobName:"",
           PhaseCode:en.pay==="Regular"?en.phase:"", LineNum:en.pay==="Regular"?en.line:"",
-          Hours:h, Foreman:loginName, ForemanEmail:loginEmail
+          Hours:h, Foreman:loginName, ForemanEmail:loginEmail, WorkLocation:(en.pay==="Regular"?(en.site||"Onsite"):"")
         });
         if(OT_COL){ var isOt=(en.pay==="Regular"&&!!en.ot); rows[rows.length-1].Overtime=OT_COL.boolean?isOt:(isOt?"Yes":"No"); }
       });
