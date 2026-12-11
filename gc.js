@@ -120,13 +120,17 @@ var M = GC.modules = {
    { n: "Photo1", t: "M", hide: 1 }, { n: "Photo2", t: "M", hide: 1 }, { n: "Photo3", t: "M", hide: 1 }, { n: "Photo4", t: "M", hide: 1 }],
   cols: ["FormDate", "JobNo", "FormName", "Company", "CompletedBy", "Status", "Authorized"], sort: "-FormDate", filters: ["JobNo", "FormName", "Company", "Status"], chip: { No: "red", Open: "amber", Closed: "green" } },
  subs: { title: "Subcontractors", list: "Subcontractors", group: "Office", who: ["owner", "admin", "pm", "super"],
-  blurb: "Directory with insurance tracking. Expired or expiring in 30 days shows red.",
+  custom: "subs", blurb: "Pick a job at the top to see which subs are on it and track their COIs for that job. With no job picked, this is the sub directory.",
   fields: [
    { n: "Company", t: "T", req: 1 }, { n: "Trade", t: "C", o: TRADES }, { n: "Contact", t: "T" }, { n: "Phone", t: "T" }, { n: "Email", l: "Email (portal sign-in)", t: "T" },
-   { n: "COIExpires", l: "General liability COI expires", t: "D" }, { n: "WCExpires", l: "Workers' comp expires", t: "D" }, { n: "AutoExpires", l: "Auto policy expires", t: "D" },
+   { n: "COIExpires", l: "General liability COI expires", t: "D", hide: 1 }, { n: "WCExpires", l: "Workers' comp expires", t: "D", hide: 1 }, { n: "AutoExpires", l: "Auto policy expires", t: "D", hide: 1 },
    { n: "W9OnFile", l: "W-9 on file", t: "C", o: ["Yes", "No"] }, { n: "License", l: "License #", t: "T" }, { n: "PortalAccess", l: "Portal guest access", t: "C", o: ["Not invited", "Invited", "Active"], def: "Not invited" },
    { n: "Status", t: "C", o: ["Approved", "Pending", "Do not use"], def: "Approved" }, { n: "Notes", t: "M" }],
-  cols: ["Company", "Trade", "Contact", "Phone", "_coi", "PortalAccess"], sort: "Company", filters: ["Trade", "Status"] },
+  cols: ["Company", "Trade", "Contact", "Phone", "_jobs", "PortalAccess"], sort: "Company", filters: ["Trade", "Status"] },
+ jobsubs: { title: "Subs on Jobs", list: "Job Subs", group: "Office", who: [], key: "jobsubs",
+  fields: [{ n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Company", t: "sub", req: 1, idx: 1 }, { n: "Trade", t: "T" }, { n: "NoCOI", l: "No COI needed (vendor / supplier / manufacturer)", t: "C", o: ["No", "Yes"], def: "No" }, { n: "Notes", t: "M" }, { n: "AddedBy", t: "T" }] },
+ subcois: { title: "Sub COIs", list: "Sub COIs", group: "Office", who: [], key: "subcois",
+  fields: [{ n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Company", t: "sub", req: 1, idx: 1 }, { n: "Coverage", t: "C", o: ["General liability", "Workers' comp", "Auto", "Umbrella / excess", "Other"] }, { n: "Carrier", t: "T" }, { n: "Expires", t: "D" }, { n: "File", l: "Copy of the certificate", t: "P" }, { n: "AddedBy", t: "T" }] },
  fleet: { title: "Fleet & Equipment", list: "Fleet", group: "Office", who: ["owner", "admin", "pm", "super"],
   blurb: "Trucks, trailers and equipment: who has it, where it is, and what's coming due.",
   fields: [
@@ -233,6 +237,12 @@ function seed() {
    ["Summit Fire Protection", "Fire Protection", "Jen Park", t(300), t(300), "Not invited"], ["Wet Mountain Steel", "Steel", "Cody Raines", t(140), t(28), "Active"],
    ["Pikes Peak Roofing", "Roofing", "Sam Lowe", t(180), t(180), "Not invited"], ["Rocky Mtn Doors & Hardware", "Doors & Hardware", "Beth Adair", t(75), t(75), "Invited"]]
    .map(function (a, i) { return { id: "s" + i, Company: a[0], Trade: a[1], Contact: a[2], Phone: "719-555-02" + pad(i + 10), Email: a[2].split(" ")[0].toLowerCase() + "@example.com", COIExpires: a[3], WCExpires: a[4], AutoExpires: t(120 + i * 20), W9OnFile: i === 6 ? "No" : "Yes", License: "", PortalAccess: a[5], Status: "Approved" }; });
+  SEED.jobsubs = [["24-114", "Wet Mountain Steel", "Steel", "No"], ["24-114", "Pikes Peak Roofing", "Roofing", "No"], ["24-114", "Rocky Mtn Doors & Hardware", "Doors & Hardware", "No"], ["24-114", "ABC Supply", "Roofing", "Yes"],
+   ["24-101", "Pueblo Excavating Inc.", "Sitework", "No"], ["24-101", "Southern Colorado Mechanical", "Mechanical", "No"], ["24-101", "Arkansas Valley Electric", "Electrical", "No"]]
+   .map(function (a, i) { return { id: "js" + i, JobNo: a[0], Company: a[1], Trade: a[2], NoCOI: a[3] }; });
+  SEED.subcois = [["24-114", "Wet Mountain Steel", "General liability", t(140)], ["24-114", "Wet Mountain Steel", "Workers' comp", t(28)], ["24-114", "Pikes Peak Roofing", "General liability", t(180)],
+   ["24-101", "Pueblo Excavating Inc.", "General liability", t(210)], ["24-101", "Pueblo Excavating Inc.", "Workers' comp", t(150)], ["24-101", "Southern Colorado Mechanical", "General liability", t(-6)], ["24-101", "Arkansas Valley Electric", "General liability", t(95)]]
+   .map(function (a, i) { return { id: "c" + i, JobNo: a[0], Company: a[1], Coverage: a[2], Carrier: "", Expires: a[3], File: [] }; });
   var act = [
    ["j1", "Mobilize & survey", "Sitework", "Pueblo Excavating Inc.", -160, -150, 60000, 100], ["j1", "Trench & demo existing lines", "Sitework", "Pueblo Excavating Inc.", -150, -60, 980000, 100],
    ["j1", "New water mains", "Utilities", "Pueblo Excavating Inc.", -110, 20, 1450000, 78], ["j1", "Valve vaults & thrust blocks", "Concrete", "Front Range Concrete", -90, 10, 420000, 85],
@@ -314,6 +324,7 @@ var CALC = {
   _crew: { l: "Workers", f: function (r) { return sum(rows(r.SubsOnSite), function (x) { return x.Headcount; }) + rows(r.SelfPerform).length; } },
   _delays: { l: "Delays", f: function (r) { var d = rows(r.Delays); return d.length ? '<span class="chip amber">' + d.length + "</span>" : ""; }, html: 1 },
   _open: { l: "Days open", f: function (r) { var end = r.Answered || r.Returned; if (r.Status === "Closed" || (end && r.Status !== "Open" && r.Status !== "Pending")) return ""; var n = days(r.Sent || r.Submitted || T0, T0), late = r.DueBack && days(r.DueBack, T0) > 0; return '<b class="' + (late || n > 14 ? "neg" : "") + '">' + n + "</b>"; }, html: 1 },
+  _jobs: { l: "Jobs", f: function (r) { var js = (S.data.jobsubs || []).filter(function (x) { return x.Company === r.Company && activeJob(x.JobNo); }).map(function (x) { return x.JobNo; }); return js.length ? esc(js.join(", ")) : '<span class="mut">—</span>'; }, html: 1 },
   _coi: { l: "Insurance", f: function (r) { var a = [r.COIExpires, r.WCExpires].filter(Boolean).sort()[0], e = expiry(a); return '<span class="chip ' + e.c + '">' + esc(e.t) + "</span>"; }, html: 1 },
   _svc: { l: "Service", f: function (r) { if (!r.NextServiceAt || !r.Meter) return ""; var left = r.NextServiceAt - r.Meter; return '<span class="chip ' + (left <= 0 ? "red" : left < 500 && r.Meter > 10000 || left < 100 ? "amber" : "green") + '">' + (left <= 0 ? "Overdue" : num(left) + " left") + "</span>"; }, html: 1 },
   _renew: { l: "Next renewal", f: function (r) { var a = [r.RegExpires, r.InsExpires, r.InspectionDue].filter(Boolean).sort()[0], e = expiry(a); return '<span class="chip ' + e.c + '">' + esc(e.t) + "</span>"; }, html: 1 },
@@ -364,7 +375,7 @@ function render() {
   if (E("gc-reset")) E("gc-reset").onclick = function () { S.data = {}; seed(); boot(); };
   main.innerHTML = '<div class="mh"><div><h1>' + esc(m.title) + '</h1><p class="mut">' + esc(m.blurb || "") + '</p></div><div id="gc-act"></div></div><div id="gc-body"><p class="mut">Loading…</p></div>';
   var need = ["jobs", "subs", "employees"].concat(m.list ? [S.mod] : [], S.mod === "gcdaily" ? ["gate"] : [], m.needs || []);
-  Promise.all(need.map(store.load)).then(function () {
+  Promise.all(need.map(store.load).concat(["jobsubs", "subcois"].map(function (k) { return store.load(k).catch(function () { S.data[k] = []; }); }))).then(function () {
     var sel = E("gc-job"); if (sel) sel.innerHTML = '<option value="">All jobs</option>' + (S.data.jobs || []).filter(function (j) { return j.Active !== "No"; }).sort(by("JobNo")).map(function (j) { return '<option value="' + esc(j.JobNo) + '"' + (j.JobNo === S.job ? " selected" : "") + ">" + esc(j.JobNo + " " + j.JobName) + "</option>"; }).join("");
     if (S.view === "form") return form(m, S.rec);
     if (S.view === "detail" && VIEWS[m.custom + "Detail"]) return VIEWS[m.custom + "Detail"](m, S.rec);
@@ -406,11 +417,13 @@ function listView(m, opts) {
 function opts(f) {
   if (f.t === "job") return (S.data.jobs || []).map(function (j) { return [j.JobNo, j.JobNo + " " + j.JobName]; });
   if (f.t === "sub") return (S.data.subs || []).slice().sort(by("Company")).map(function (s) { return [s.Company, s.Company]; });
+  if (f.t === "subOnJob") return subsForJob(S.formJob);
   if (f.t === "emp") return (S.data.employees || []).filter(function (e) { return e.Active !== "No"; }).sort(by("EmployeeName")).map(function (e) { return [e.EmployeeName, e.EmployeeName]; });
   return (f.o || []).map(function (o) { return [o, o]; });
 }
 function input(f, v, name, lock) {
   var dis = lock ? " disabled" : "";
+  if (f.t === "sub" && S.formJob && onJob(S.formJob).length) return subSelect(name, v, S.formJob, dis);
   if (["job", "sub", "emp", "C"].indexOf(f.t) >= 0) { var o = opts(f); if (v && !o.some(function (x) { return x[0] === v; })) o.push([v, v]); return '<select name="' + name + '"' + dis + '><option value=""></option>' + o.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === v ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select>"; }
   if (f.t === "M") return '<textarea name="' + name + '" rows="3"' + dis + ">" + esc(v) + "</textarea>";
   if (f.t === "D") return '<input type="date" name="' + name + '" value="' + esc(String(v || "").slice(0, 10)) + '"' + dis + ">";
@@ -421,7 +434,7 @@ function repRow(f, r, i) { return '<div class="rr" data-i="' + i + '">' + f.f.ma
 function form(m, rec) {
   var isNew = !rec, r = rec ? JSON.parse(JSON.stringify(rec)) : {};
   if (isNew) { (m.fields || []).forEach(function (f) { if (f.def) r[f.n] = f.def; if (f.n === "JobNo") r.JobNo = S.job || myJob(); if (f.t === "D" && /Date$/.test(f.n)) r[f.n] = T0;  }); if (S.preset) { Object.assign(r, S.preset); S.preset = null; } autoFill(m, r); }
-  var subEdit = S.role === "sub";
+  var subEdit = S.role === "sub"; S.formJob = r.JobNo || S.job || "";
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button>';
   E("gc-back").onclick = function () { go(m.key); };
   var html = '<form id="gc-form" class="frm">' + (m.fields || []).map(function (f) {
@@ -444,6 +457,7 @@ function form(m, rec) {
     });
   }
   F.querySelectorAll("[data-addrow]").forEach(function (b) { b.onclick = function () { var f = fieldOf(m, b.getAttribute("data-addrow")), box = b.previousElementSibling; box.insertAdjacentHTML("beforeend", repRow(f, {}, box.children.length)); addMics(box.lastElementChild); }; });
+  if (m.key !== "gcdaily" && F.elements.JobNo && (m.fields || []).some(function (f) { return f.t === "sub" || (f.f || []).some(function (s) { return s.t === "sub"; }); })) F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value; form(m, Object.assign({}, rec || {}, r, rec && rec.id ? {} : { id: undefined })); };
   if (m.key === "gcdaily") F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value; autoFill(m, r, true); form(m, rec && rec.id ? Object.assign({}, rec, r) : null); };
   F.onclick = function (e) { var d = e.target.getAttribute && e.target.getAttribute("data-del"); if (d) e.target.parentNode.remove(); };
   F.querySelectorAll("[data-up]").forEach(function (inp) { inp.onchange = async function () { var n = inp.getAttribute("data-up"); E("gc-msg").textContent = "Uploading…"; try { for (var i = 0; i < inp.files.length; i++) { var p = await store.upload(m.key, inp.files[i]); r[n] = rows(r[n]).concat([p]); F.querySelector('[data-ph="' + n + '"]').insertAdjacentHTML("beforeend", '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt=""></a>'); } E("gc-msg").textContent = "Photo added. Save to keep it."; } catch (er) { E("gc-msg").textContent = "Upload failed: " + er.message; } }; });
@@ -545,7 +559,7 @@ VIEWS.dashboard = async function () {
   var openR = D.rfis.filter(inJob).filter(function (r) { return r.Status === "Open"; }), lateR = openR.filter(function (r) { return r.DueBack && days(r.DueBack, T0) > 0; });
   var pend = D.changes.filter(inJob).filter(function (c) { return ["Potential", "Priced", "Submitted to owner"].indexOf(c.Stage) >= 0; });
   var appr = D.changes.filter(inJob).filter(function (c) { return c.Stage === "Owner approved"; });
-  var contract = sum(jobs, function (j) { return j.ContractValue; }), coi = D.subs.filter(function (s) { return [s.COIExpires, s.WCExpires].some(function (d) { return d && days(T0, d) <= 30; }); });
+  var contract = sum(jobs, function (j) { return j.ContractValue; }), coi = (function () { var seen = {}; coiProblems(S.job).forEach(function (p) { seen[p.r.JobNo + "|" + p.r.Company] = 1; }); return Object.keys(seen); })();
   var rowsH = jobs.map(function (j) {
     var a = D.schedule.filter(function (x) { return x.JobNo === j.JobNo; }), pc = weighted(a), pl = planned(a), v = pc - pl;
     var lastDr = D.gcdaily.filter(function (d) { return d.JobNo === j.JobNo; }).map(function (d) { return d.ReportDate; }).sort().pop();
@@ -565,7 +579,7 @@ VIEWS.dashboard = async function () {
     { v: money(contract + sum(appr, function (c) { return c.OwnerAmount; })), l: "Contract value incl. approved COs" },
     { v: money(sum(pend, function (c) { return c.OwnerAmount || c.EstCost; })), l: pend.length + " pending changes", go: "changes", c: pend.length ? "amber" : "" },
     { v: openR.length, l: "open RFIs · " + lateR.length + " past due", go: "rfis", c: lateR.length ? "red" : "" },
-    { v: coi.length, l: "subs with insurance expiring", go: "compliance", c: coi.length ? "red" : "" },
+    { v: coi.length, l: "subs with COI issues", go: "compliance", c: coi.length ? "red" : "" },
     { v: num(hrs), l: "Bassett labor hours to date", go: "" }]) +
     '<h2 class="h2">Jobs</h2><div class="scroll"><table class="t stack dash"><thead><tr><th>Job</th><th style="min-width:180px">Progress (bar = actual, tick = planned today)</th><th>Contract + COs</th><th>Open RFIs</th><th>Pending changes</th><th>Open punch</th><th>Last daily</th><th>Finish</th></tr></thead><tbody>' + rowsH + "</tbody></table></div>" +
     '<div class="two"><div><h2 class="h2">Past-due RFIs</h2>' + (lateR.length ? '<ul class="lst">' + lateR.map(function (r) { return "<li><b>" + esc(r.JobNo) + " RFI " + r.RFINo + "</b> " + esc(r.Subject) + ' <span class="neg nw">' + days(r.DueBack, T0) + " days late · " + esc(r.BallInCourt) + "</span></li>"; }).join("") + "</ul>" : '<p class="mut">None.</p>') + "</div>" +
@@ -578,7 +592,7 @@ VIEWS.compliance = async function () {
   var D = S.data, out = [];
   function sec(title, items, empty) { return '<section class="cs"><h2 class="h2">' + esc(title) + ' <span class="chip ' + (items.length ? "red" : "green") + '">' + (items.length || "OK") + "</span></h2>" + (items.length ? '<div class="scroll"><table class="t stack"><tbody>' + items.join("") + "</tbody></table></div>" : '<p class="mut">' + empty + "</p>") + "</section>"; }
   function line(a, b, d) { var e = expiry(d); return '<tr><td data-l="">' + a + '</td><td data-l="" class="mut">' + esc(b) + '</td><td data-l=""><span class="chip ' + e.c + '">' + esc(e.t) + "</span></td></tr>"; }
-  var ins = []; D.subs.forEach(function (s) { [["COIExpires", "General liability"], ["WCExpires", "Workers' comp"], ["AutoExpires", "Auto"]].forEach(function (p) { if (s[p[0]] && days(T0, s[p[0]]) <= 30) ins.push(line("<b>" + esc(s.Company) + "</b>", p[1], s[p[0]])); }); if (s.W9OnFile === "No") ins.push('<tr><td data-l=""><b>' + esc(s.Company) + '</b></td><td class="mut" data-l="">W-9</td><td data-l=""><span class="chip red">Missing</span></td></tr>'); });
+  var ins = coiProblems(S.job).map(function (p) { return p.d ? line("<b>" + esc(p.r.Company) + "</b> · " + esc(p.r.JobNo), p.what, p.d) : '<tr><td data-l=""><b>' + esc(p.r.Company) + "</b> · " + esc(p.r.JobNo) + '</td><td class="mut" data-l="">COI</td><td data-l=""><span class="chip red">None on file for this job</span></td></tr>'; }); D.subs.forEach(function (s) { if (s.W9OnFile === "No") ins.push('<tr><td data-l=""><b>' + esc(s.Company) + '</b></td><td class="mut" data-l="">W-9</td><td data-l=""><span class="chip red">Missing</span></td></tr>'); });
   var fl = []; D.fleet.filter(function (f) { return f.Status !== "Sold"; }).forEach(function (f) { [["RegExpires", "Registration"], ["InsExpires", "Insurance card"], ["InspectionDue", "Annual inspection"]].forEach(function (p) { if (f[p[0]] && days(T0, f[p[0]]) <= 30) fl.push(line("<b>" + esc(f.UnitNo) + "</b> " + esc(f.Description), p[1], f[p[0]])); }); if (f.NextServiceAt && f.Meter && f.NextServiceAt - f.Meter <= 0) fl.push('<tr><td data-l=""><b>' + esc(f.UnitNo) + "</b> " + esc(f.Description) + '</td><td class="mut" data-l="">Service</td><td data-l=""><span class="chip red">Overdue at ' + num(f.Meter) + "</span></td></tr>"); });
   var em = []; D.employees.filter(function (e) { return e.Active !== "No"; }).forEach(function (e) { [["FirstAidExpires", "First aid / CPR"], ["DLExpires", "Driver's license"]].forEach(function (p) { if (e[p[0]] && days(T0, e[p[0]]) <= 30) em.push(line("<b>" + esc(e.EmployeeName) + "</b>", p[1], e[p[0]])); }); });
   var miss = [], tb = [];
@@ -1056,7 +1070,7 @@ VIEWS.subaccess = function (m) {
   var rs = all.filter(function (r) { return r.JobNo === job; }).sort(function (a, b) { return (a.Active === "No") - (b.Active === "No") || String(a.Company).localeCompare(String(b.Company)); });
   var subs = (S.data.subs || []).slice().sort(by("Company"));
   E("gc-body").innerHTML = '<div class="card"><h2 class="h2">Add a sub to ' + esc(job + " · " + jobName(job)) + '</h2><div class="flt">' +
-    '<select id="sa-co"><option value="">Company…</option>' + subs.map(function (s) { return '<option value="' + esc(s.Company) + '">' + esc(s.Company) + "</option>"; }).join("") + '<option value="__other">Other (type it)</option></select>' +
+    '<select id="sa-co"><option value="">Company…</option>' + (function () { var on = onJob(job).map(function (x) { return x.Company; }), o = function (s) { return '<option value="' + esc(s.Company) + '">' + esc(s.Company) + "</option>"; }; return on.length ? '<optgroup label="On this job">' + subs.filter(function (s) { return on.indexOf(s.Company) >= 0; }).map(o).join("") + '</optgroup><optgroup label="Other subs">' + subs.filter(function (s) { return on.indexOf(s.Company) < 0; }).map(o).join("") + "</optgroup>" : subs.map(o).join(""); })() + '<option value="__other">Other (type it)</option></select>' +
     '<input id="sa-other" placeholder="Company name" style="display:none"><input id="sa-em" type="email" placeholder="their email address" style="min-width:240px">' +
     '<button class="btn" id="sa-add">Add &amp; send invite</button><span id="sa-msg" class="mut"></span></div>' +
     '<p class="mut sm">They get an email from reports@ with a link to this job\'s forms. The link only works for the email you enter here — forwarding it doesn\'t give anyone else access. Remove them any time and they\'re locked out.</p></div>' +
@@ -1180,6 +1194,102 @@ GC.projectsJson = function (jobs) {
 };
 
 /* ---------- SharePoint schema for setup.html ---------- */
+/* ---------- Subs on jobs + per-job COIs ---------- */
+var COVERAGES = ["General liability", "Workers' comp", "Auto", "Umbrella / excess", "Other"];
+function activeJob(no) { var j = (S.data.jobs || []).find(function (x) { return x.JobNo === no; }); return !j || j.Active !== "No"; }
+function onJob(job) { return (S.data.jobsubs || []).filter(function (x) { return x.JobNo === job; }); }
+function jobCOIs(job, co) { return (S.data.subcois || []).filter(function (c) { return c.JobNo === job && c.Company === co; }); }
+function coiStatus(r) {
+  if (r.NoCOI === "Yes") return { c: "grey", t: "No COI needed" };
+  var cs = jobCOIs(r.JobNo, r.Company).filter(function (c) { return c.Expires; });
+  if (!cs.length) return { c: "red", t: "No COI on file" };
+  var first = cs.map(function (c) { return String(c.Expires).slice(0, 10); }).sort()[0], n = days(T0, first);
+  return n < 0 ? { c: "red", t: "Expired " + fd(first) } : n <= 30 ? { c: "amber", t: "Expires " + fd(first) } : { c: "green", t: "Current to " + fd(first) };
+}
+function subSelect(name, v, job, dis) {
+  var on = onJob(job).map(function (x) { return x.Company; }).sort(), all = (S.data.subs || []).map(function (s) { return s.Company; }).filter(function (c) { return on.indexOf(c) < 0; }).sort();
+  if (v && on.indexOf(v) < 0 && all.indexOf(v) < 0) all.push(v);
+  var o = function (c) { return '<option value="' + esc(c) + '"' + (c === v ? " selected" : "") + ">" + esc(c) + "</option>"; };
+  return '<select name="' + name + '"' + (dis || "") + '><option value=""></option><optgroup label="On this job">' + on.map(o).join("") + '</optgroup><optgroup label="Other subs">' + all.map(o).join("") + "</optgroup></select>";
+}
+store.remove = async function (k, rec) {
+  if (!S.demo) await gx("DELETE", "sites/" + APP.site + "/lists/" + encodeURIComponent(listTitle(k)) + "/items/" + rec.id);
+  S.data[k] = (S.data[k] || []).filter(function (x) { return x.id !== rec.id; });
+};
+VIEWS.subs = function (m) {
+  if (!S.job) { listView(m, { top: '<p class="note">Pick a job at the top to see which subs are on it and track their COIs for that job. COIs decide who is on the job.</p>' }); return; }
+  var job = S.job, ros = onJob(job).sort(by("Company")), canEdit = S.role !== "sub";
+  var dir = (S.data.subs || []).filter(function (s) { return s.Status !== "Do not use" && !ros.some(function (x) { return x.Company === s.Company; }); }).sort(by("Company"));
+  E("gc-act").innerHTML = '<button class="btn ghost" id="sb-dir">Sub directory</button>';
+  E("sb-dir").onclick = function () { S.job = ""; render(); };
+  var ok = ros.filter(function (r) { var s = coiStatus(r); return s.c === "green" || s.c === "grey"; }).length;
+  var h = '<div class="card"><h2 class="h2" style="margin-top:0">Subs on ' + esc(job + " · " + jobName(job)) + "</h2>" +
+    '<p class="mut" style="margin-top:0">' + ros.length + " on this job · " + ok + " covered or not required · " + (ros.length - ok) + " need attention. Add a COI to put a sub on the job; tick <b>No COI needed</b> for vendors, suppliers and manufacturers.</p>" +
+    (canEdit ? '<div class="flt"><select id="sb-add"><option value="">Add a sub to this job…</option>' + dir.map(function (s) { return '<option value="' + esc(s.Company) + '">' + esc(s.Company + (s.Trade ? " · " + s.Trade : "")) + "</option>"; }).join("") + '<option value="__new">+ New company (not in the directory)</option></select><input id="sb-new" placeholder="New company name" style="display:none"><button class="btn" id="sb-go">Add to job</button><span id="sb-msg" class="mut"></span></div>' : "") + "</div>";
+  h += '<div class="scroll"><table class="t stack sbt"><thead><tr><th>Company</th><th>COIs for this job</th><th>Status</th><th></th></tr></thead><tbody>' +
+    (ros.length ? ros.map(function (r) {
+      var st = coiStatus(r), cs = jobCOIs(job, r.Company).sort(by("Coverage"));
+      return '<tr data-r="' + esc(r.id) + '"><td data-l="Company"><b>' + esc(r.Company) + "</b>" + (r.Trade ? '<div class="mut sm">' + esc(r.Trade) + "</div>" : "") + "</td>" +
+        '<td data-l="COIs">' + (cs.length ? cs.map(function (c) { var e = expiry(c.Expires), f = rows(c.File)[0];
+          return '<div class="coi"><span class="chip ' + e.c + '">' + esc(c.Coverage || "COI") + " · " + esc(c.Expires ? fd(c.Expires) : "no date") + "</span>" + (c.Carrier ? ' <span class="mut sm">' + esc(c.Carrier) + "</span>" : "") +
+            (f ? ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Open the certificate">&#128196;</a>' : "") + (canEdit ? ' <button class="lnk" data-dc="' + esc(c.id) + '" title="Delete this COI">✕</button>' : "") + "</div>"; }).join("") : (r.NoCOI === "Yes" ? '<span class="mut">Vendor / supplier</span>' : '<span class="mut">None yet</span>')) +
+        '<div class="coiform" id="cf-' + esc(r.id) + '" style="display:none"></div></td>' +
+        '<td data-l="Status"><span class="chip ' + st.c + '">' + esc(st.t) + "</span></td>" +
+        '<td data-l="">' + (canEdit ? '<div class="acts"><button class="btn sm" data-ac="' + esc(r.id) + '">+ COI</button><label class="nc"><input type="checkbox" data-nc="' + esc(r.id) + '"' + (r.NoCOI === "Yes" ? " checked" : "") + '> No COI needed</label><button class="btn ghost sm" data-rm="' + esc(r.id) + '">Remove</button></div>' : "") + "</td></tr>";
+    }).join("") : '<tr><td colspan="4" class="mut empty">No subs on this job yet. Add one above.</td></tr>') + "</tbody></table></div>";
+  E("gc-body").innerHTML = h;
+  var byId = function (id) { return ros.find(function (x) { return String(x.id) === id; }); };
+  if (E("sb-add")) {
+    E("sb-add").onchange = function () { E("sb-new").style.display = this.value === "__new" ? "" : "none"; };
+    E("sb-go").onclick = async function () {
+      var v = E("sb-add").value, co = v === "__new" ? E("sb-new").value.trim() : v, msg = E("sb-msg");
+      if (!co) { msg.textContent = "Pick a sub (or type the new company)."; return; }
+      this.disabled = true; msg.textContent = "Adding…";
+      try {
+        var d = (S.data.subs || []).find(function (s) { return s.Company.toLowerCase() === co.toLowerCase(); });
+        if (!d) { d = { Company: co, Status: "Approved", PortalAccess: "Not invited" }; await store.save("subs", d); }
+        var rec = { JobNo: job, Company: d.Company, Trade: d.Trade || "", NoCOI: "No", AddedBy: S.me.name };
+        await store.save("jobsubs", rec); VIEWS.subs(m); var b = E("cf-" + rec.id); if (b) openCOI(rec);
+      } catch (e) { msg.textContent = "Not added: " + e.message; this.disabled = false; }
+    };
+  }
+  function openCOI(r) {
+    var box = E("cf-" + r.id); box.style.display = "";
+    box.innerHTML = '<div class="flt" style="margin-top:6px"><select data-k="Coverage">' + COVERAGES.map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("") + '</select>' +
+      '<label class="mut sm">Expires <input type="date" data-k="Expires"></label><input data-k="Carrier" placeholder="Insurance company (optional)">' +
+      '<label class="btn ghost sm" style="cursor:pointer">&#128206; Attach certificate<input type="file" accept="application/pdf,image/*" data-k="File" hidden></label><span class="mut sm" data-fn></span>' +
+      '<button class="btn sm" data-sv>Save COI</button><button class="btn ghost sm" data-cx>Cancel</button><span class="mut sm" data-m></span></div>';
+    var q = function (s) { return box.querySelector(s); };
+    q('[data-k="File"]').onchange = function () { q("[data-fn]").textContent = this.files[0] ? this.files[0].name : ""; };
+    q("[data-cx]").onclick = function () { box.style.display = "none"; };
+    q("[data-sv]").onclick = async function () {
+      var ex = q('[data-k="Expires"]').value, file = q('[data-k="File"]').files[0], mm = q("[data-m]");
+      if (!ex) { mm.textContent = "Enter the expiration date."; return; }
+      this.disabled = true; mm.textContent = file ? "Uploading certificate…" : "Saving…";
+      try {
+        var up = file ? [await store.upload("subcois", file)] : [];
+        await store.save("subcois", { JobNo: job, Company: r.Company, Coverage: q('[data-k="Coverage"]').value, Carrier: q('[data-k="Carrier"]').value.trim(), Expires: ex, File: up, AddedBy: S.me.name });
+        if (r.NoCOI === "Yes") { r.NoCOI = "No"; await store.save("jobsubs", r); }
+        VIEWS.subs(m);
+      } catch (e) { mm.textContent = "Not saved: " + e.message; this.disabled = false; }
+    };
+  }
+  ROOT.querySelectorAll("[data-ac]").forEach(function (b) { b.onclick = function () { openCOI(byId(b.getAttribute("data-ac"))); }; });
+  ROOT.querySelectorAll("[data-nc]").forEach(function (cb) { cb.onchange = async function () { var r = byId(cb.getAttribute("data-nc")); r.NoCOI = cb.checked ? "Yes" : "No"; try { await store.save("jobsubs", r); VIEWS.subs(m); } catch (e) { alert("Not saved: " + e.message); } }; });
+  ROOT.querySelectorAll("[data-rm]").forEach(function (b) { b.onclick = async function () { var r = byId(b.getAttribute("data-rm")); if (!confirm("Take " + r.Company + " off " + job + "? Their COIs for this job stay on record.")) return; try { await store.remove("jobsubs", r); VIEWS.subs(m); } catch (e) { alert("Not removed: " + e.message); } }; });
+  ROOT.querySelectorAll("[data-dc]").forEach(function (b) { b.onclick = async function () { var c = (S.data.subcois || []).find(function (x) { return String(x.id) === b.getAttribute("data-dc"); }); if (!c || !confirm("Delete this " + (c.Coverage || "COI") + " for " + c.Company + "?")) return; try { await store.remove("subcois", c); VIEWS.subs(m); } catch (e) { alert("Not deleted: " + e.message); } }; });
+};
+/* COI problems on active jobs (compliance report + dashboard) */
+function coiProblems(jobFilter) {
+  var out = [];
+  (S.data.jobsubs || []).forEach(function (r) {
+    if (!activeJob(r.JobNo) || (jobFilter && r.JobNo !== jobFilter) || r.NoCOI === "Yes") return;
+    var cs = jobCOIs(r.JobNo, r.Company);
+    if (!cs.length) { out.push({ r: r, what: "COI", d: "" }); return; }
+    cs.forEach(function (c) { if (c.Expires && days(T0, c.Expires) <= 30) out.push({ r: r, what: c.Coverage || "COI", d: c.Expires }); });
+  });
+  return out;
+}
 GC.schema = function () {
   var out = {};
   Object.keys(M).forEach(function (k) {
