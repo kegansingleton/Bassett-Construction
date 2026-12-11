@@ -183,3 +183,6 @@
 
 .gc table.pi select,.gc table.pi input:not([type=checkbox]),.gc table.pi textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:100%}
 @media (max-width:760px){.gc table.pi{min-width:0}.gc table.pi thead{display:none}.gc table.pi tr{display:grid;grid-template-columns:26px 74px 1fr;gap:8px 8px;padding:12px 0;border-bottom:1px solid var(--line)}.gc table.pi td{display:block;border:0;padding:0}.gc table.pi td:nth-child(n+4){grid-column:1/-1}.gc table.pi td[data-l]:before{content:attr(data-l);display:block;font-size:12px;color:#667085;margin-bottom:2px}.gc table.pi td input,.gc table.pi td select,.gc table.pi td textarea{width:100%}}
+
+.gc .coi{margin:2px 0;white-space:nowrap}.gc .coiform .flt{flex-wrap:wrap}.gc .sbt td{vertical-align:top}
+.gc .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gc .acts label.nc,.gc .coiform label{display:inline-flex;flex-direction:row;align-items:center;gap:5px;margin:0;font-size:13px;color:var(--mut);white-space:nowrap;font-weight:400}.gc .acts label.nc input{width:auto;min-height:0}.gc .sbt th:last-child{width:330px}
