@@ -99,11 +99,11 @@ td.oth{background:#eef4ff;color:#1e3a8a;font-weight:700;cursor:help}td.both{back
     <div class="scope" id="tcScope"><button id="scMine" class="on">My entries</button><button id="scAll">Everyone</button><input type="search" id="tcFind" placeholder="Find a worker…" style="display:none"></div>
     <div class="navbar"><button id="prev">&larr; Prev</button><div class="wk" id="wkLabel"></div><button id="next">Next &rarr;</button><button class="today" id="thisWk">This Pay Period</button></div>
     <div class="tablewrap" id="tcGrid"><div class="empty">Loading…</div></div>
-    <div class="legend" id="tcLegend">Hours you entered, by pay period (Mon–Sun). <b>Shaded ⚠</b> = a weekday with no hours for that person.</div>
+    <div class="legend" id="tcLegend">Hours you entered, by pay period (Sun–Sat). <b>Shaded ⚠</b> = a weekday with no hours for that person.</div>
     <div class="editwrap">
       <div class="edithdr">Edit this pay week's entries <span class="mut" id="payWkLabel"></span></div>
       <div class="tablewrap" id="editList"><div class="empty">Loading…</div></div>
-      <div class="editnote">You can fix hours / pay type or delete your own entries for the <b>current pay week (Mon–Sun)</b>. Once payroll runs Monday, past weeks lock — ask the office for any changes after that. Wrong job or phase? Delete the entry and re-enter it on the Timecard form.</div>
+      <div class="editnote">You can fix hours / pay type or delete your own entries for the <b>current pay week (Sun–Sat)</b>. Once the pay week is over it locks — ask the office for any changes after that. Wrong job or phase? Delete the entry and re-enter it on the Timecard form.</div>
     </div>
   </div>
 
@@ -311,7 +311,7 @@ async function loadTC(){
   if(CAN_ALL){ E("tcScope").style.display="flex"; }
 }
 function setScope(sc){ TC_SCOPE=sc; E("scMine").classList.toggle("on",sc==="mine"); E("scAll").classList.toggle("on",sc==="all"); E("tcFind").style.display=sc==="all"?"":"none";
-  E("tcLegend").innerHTML=sc==="all"?'Everyone\'s hours by day (read-only). <span class="key" style="background:#eef4ff"></span>entered by another foreman <span class="key" style="background:#fff4d6"></span>two foremen entered time for the same person that day — check for a double entry. Hover or tap a cell to see who entered it.':'Hours you entered, by pay period (Mon–Sun). <b>Shaded ⚠</b> = a weekday with no hours for that person.';
+  E("tcLegend").innerHTML=sc==="all"?'Everyone\'s hours by day (read-only). <span class="key" style="background:#eef4ff"></span>entered by another foreman <span class="key" style="background:#fff4d6"></span>two foremen entered time for the same person that day — check for a double entry. Hover or tap a cell to see who entered it.':'Hours you entered, by pay period (Sun–Sat). <b>Shaded ⚠</b> = a weekday with no hours for that person.';
   if(sc==="all"&&!tcAll.length){ E("tcGrid").innerHTML='<div class="empty">Loading everyone\'s time…</div>'; getAllTC(iso(addDays(mondayOf(new Date()),-35))).then(function(r){ tcAll=r; renderTC(); }).catch(function(e){ E("tcGrid").innerHTML='<div class="empty">Could not load: '+esc(e.message||e)+'</div>'; }); return; }
   renderTC(); }
 E("scMine").onclick=function(){ setScope("mine"); }; E("scAll").onclick=function(){ setScope("all"); }; E("tcFind").oninput=function(){ renderTC(); };
@@ -331,9 +331,9 @@ function renderTC(){
   h+='<tr class="totals"><td class="name">Daily total</td>'; for(var d2=0;d2<ND;d2++) h+='<td class="num">'+(Math.round(dayTot[d2]*100)/100)+'</td>'; h+='<td class="tot">'+(Math.round(grand*100)/100)+'</td></tr></tbody></table>';
   E("tcGrid").innerHTML=h;
 }
-/* pay period = Mon through Sun */
+/* pay period = Sun through Sat */
 function ppDays(){ var d=[]; for(var i=0;i<7;i++) d.push(iso(addDays(selMon,i))); return d; }
-function ppLabel(){ E("wkLabel").textContent="Pay period Mon "+shortD(iso(selMon))+" – Sun "+shortD(iso(addDays(selMon,6))); }
+function ppLabel(){ E("wkLabel").textContent="Pay period Sun "+shortD(iso(selMon))+" – Sat "+shortD(iso(addDays(selMon,6))); }
 function isWkend(k){ var p=k.split("-"), x=new Date(+p[0],+p[1]-1,+p[2]).getDay(); return x===0||x===6; }
 function ppHead(days){ var N=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]; return days.map(function(k){ var p=k.split("-"); return '<th>'+N[new Date(+p[0],+p[1]-1,+p[2]).getDay()]+'<br><span style="font-weight:400;color:#9aa6b3">'+shortD(k)+'</span></th>'; }).join(""); }
 function renderAll(){
@@ -356,10 +356,10 @@ E("prev").onclick=function(){ selMon=addDays(selMon,-7); renderTC(); };
 E("next").onclick=function(){ selMon=addDays(selMon,7); renderTC(); };
 E("thisWk").onclick=function(){ selMon=payWeek(new Date()).start; renderTC(); };
 
-/* ===== Edit current pay week (Mon–Sun): hours / pay type + delete ===== */
+/* ===== Edit current pay week (Sun–Sat): hours / pay type + delete ===== */
 var PAYTYPES=["Regular","Sick","Vacation","Holiday"];
 var EDIT=[];
-function payWeek(d){var x=new Date(d);var diff=(x.getDay()-1+7)%7;var start=addDays(x,-diff);start.setHours(0,0,0,0);return {start:start,end:addDays(start,6)};}
+function payWeek(d){var x=new Date(d);var diff=(x.getDay()+7)%7;var start=addDays(x,-diff);start.setHours(0,0,0,0);return {start:start,end:addDays(start,6)};}
 async function getMineId(listId,dateField,emailField,fromISO,select){
   var token=await getToken(); var base=GRAPH+listId+"/items?$expand=fields($select="+select+")&$top=999", out=[];
   async function page(url,hdr){ while(url){ var j=await fetch(url,{headers:hdr}).then(function(r){return r.json();}); if(j.error)throw new Error(j.error.message); (j.value||[]).forEach(function(it){if(it.fields)out.push({id:it.id,f:it.fields});}); url=j["@odata.nextLink"]||null; } }
