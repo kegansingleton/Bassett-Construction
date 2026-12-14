@@ -130,7 +130,7 @@ var M = GC.modules = {
  jobsubs: { title: "Subs on Jobs", list: "Job Subs", group: "Office", who: [], key: "jobsubs",
   fields: [{ n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Company", t: "sub", req: 1, idx: 1 }, { n: "Trade", t: "T" }, { n: "NoCOI", l: "No COI needed (vendor / supplier / manufacturer)", t: "C", o: ["No", "Yes"], def: "No" }, { n: "Notes", t: "M" }, { n: "AddedBy", t: "T" }] },
  subcois: { title: "Sub COIs", list: "Sub COIs", group: "Office", who: [], key: "subcois",
-  fields: [{ n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Company", t: "sub", req: 1, idx: 1 }, { n: "Coverage", t: "C", o: ["General liability", "Workers' comp", "Auto", "Umbrella / excess", "Other"] }, { n: "Carrier", t: "T" }, { n: "Expires", t: "D" }, { n: "File", l: "Copy of the certificate", t: "P" }, { n: "AddedBy", t: "T" }] },
+  fields: [{ n: "JobNo", l: "Job", t: "job", req: 1, idx: 1 }, { n: "Company", t: "sub", req: 1, idx: 1 }, { n: "Coverage", t: "C", o: ["General liability", "Workers' comp", "Auto", "Umbrella / excess", "Other"] }, { n: "Carrier", t: "T" }, { n: "Expires", t: "D" }, { n: "Certificate", l: "Copy of the certificate", t: "P" }, { n: "AddedBy", t: "T" }] },
  fleet: { title: "Fleet & Equipment", list: "Fleet", group: "Office", who: ["owner", "admin", "pm", "super"],
   blurb: "Trucks, trailers and equipment: who has it, where it is, and what's coming due.",
   fields: [
@@ -242,7 +242,7 @@ function seed() {
    .map(function (a, i) { return { id: "js" + i, JobNo: a[0], Company: a[1], Trade: a[2], NoCOI: a[3] }; });
   SEED.subcois = [["24-114", "Wet Mountain Steel", "General liability", t(140)], ["24-114", "Wet Mountain Steel", "Workers' comp", t(28)], ["24-114", "Pikes Peak Roofing", "General liability", t(180)],
    ["24-101", "Pueblo Excavating Inc.", "General liability", t(210)], ["24-101", "Pueblo Excavating Inc.", "Workers' comp", t(150)], ["24-101", "Southern Colorado Mechanical", "General liability", t(-6)], ["24-101", "Arkansas Valley Electric", "General liability", t(95)]]
-   .map(function (a, i) { return { id: "c" + i, JobNo: a[0], Company: a[1], Coverage: a[2], Carrier: "", Expires: a[3], File: [] }; });
+   .map(function (a, i) { return { id: "c" + i, JobNo: a[0], Company: a[1], Coverage: a[2], Carrier: "", Expires: a[3], Certificate: [] }; });
   var act = [
    ["j1", "Mobilize & survey", "Sitework", "Pueblo Excavating Inc.", -160, -150, 60000, 100], ["j1", "Trench & demo existing lines", "Sitework", "Pueblo Excavating Inc.", -150, -60, 980000, 100],
    ["j1", "New water mains", "Utilities", "Pueblo Excavating Inc.", -110, 20, 1450000, 78], ["j1", "Valve vaults & thrust blocks", "Concrete", "Front Range Concrete", -90, 10, 420000, 85],
@@ -1230,9 +1230,9 @@ VIEWS.subs = function (m) {
     (ros.length ? ros.map(function (r) {
       var st = coiStatus(r), cs = jobCOIs(job, r.Company).sort(by("Coverage"));
       return '<tr data-r="' + esc(r.id) + '"><td data-l="Company"><b>' + esc(r.Company) + "</b>" + (r.Trade ? '<div class="mut sm">' + esc(r.Trade) + "</div>" : "") + "</td>" +
-        '<td data-l="COIs">' + (cs.length ? cs.map(function (c) { var e = expiry(c.Expires), f = rows(c.File)[0];
+        '<td data-l="COIs">' + (cs.length ? cs.map(function (c) { var e = expiry(c.Expires), f = rows(c.Certificate)[0];
           return '<div class="coi"><span class="chip ' + e.c + '">' + esc(c.Coverage || "COI") + " · " + esc(c.Expires ? fd(c.Expires) : "no date") + "</span>" + (c.Carrier ? ' <span class="mut sm">' + esc(c.Carrier) + "</span>" : "") +
-            (f ? ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Open the certificate">&#128196;</a>' : "") + (canEdit ? ' <button class="lnk" data-dc="' + esc(c.id) + '" title="Delete this COI">✕</button>' : "") + "</div>"; }).join("") : (r.NoCOI === "Yes" ? '<span class="mut">Vendor / supplier</span>' : '<span class="mut">None yet</span>')) +
+            (f ? ' <a class="coiview" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Open the certificate">&#128196; View certificate</a>' : "") + (canEdit ? ' <button class="lnk" data-dc="' + esc(c.id) + '" title="Delete this COI">✕</button>' : "") + "</div>"; }).join("") : (r.NoCOI === "Yes" ? '<span class="mut">Vendor / supplier</span>' : '<span class="mut">None yet</span>')) +
         '<div class="coiform" id="cf-' + esc(r.id) + '" style="display:none"></div></td>' +
         '<td data-l="Status"><span class="chip ' + st.c + '">' + esc(st.t) + "</span></td>" +
         '<td data-l="">' + (canEdit ? '<div class="acts"><button class="btn sm" data-ac="' + esc(r.id) + '">+ COI</button><label class="nc"><input type="checkbox" data-nc="' + esc(r.id) + '"' + (r.NoCOI === "Yes" ? " checked" : "") + '> No COI needed</label><button class="btn ghost sm" data-rm="' + esc(r.id) + '">Remove</button></div>' : "") + "</td></tr>";
@@ -1268,7 +1268,7 @@ VIEWS.subs = function (m) {
       this.disabled = true; mm.textContent = file ? "Uploading certificate…" : "Saving…";
       try {
         var up = file ? [await store.upload("subcois", file)] : [];
-        await store.save("subcois", { JobNo: job, Company: r.Company, Coverage: q('[data-k="Coverage"]').value, Carrier: q('[data-k="Carrier"]').value.trim(), Expires: ex, File: up, AddedBy: S.me.name });
+        await store.save("subcois", { JobNo: job, Company: r.Company, Coverage: q('[data-k="Coverage"]').value, Carrier: q('[data-k="Carrier"]').value.trim(), Expires: ex, Certificate: up, AddedBy: S.me.name });
         if (r.NoCOI === "Yes") { r.NoCOI = "No"; await store.save("jobsubs", r); }
         VIEWS.subs(m);
       } catch (e) { mm.textContent = "Not saved: " + e.message; this.disabled = false; }
