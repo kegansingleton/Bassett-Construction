@@ -1233,17 +1233,16 @@ VIEWS.subs = function (m) {
   var h = '<div class="card"><h2 class="h2" style="margin-top:0">Subs on ' + esc(job + " · " + jobName(job)) + "</h2>" +
     '<p class="mut" style="margin-top:0">' + ros.length + " on this job · " + ok + " covered or not required · " + (ros.length - ok) + " need attention. Add a COI to put a sub on the job; tick <b>No COI needed</b> for vendors, suppliers and manufacturers.</p>" +
     (canEdit ? '<div class="flt"><select id="sb-add"><option value="">Add a sub to this job…</option>' + dir.map(function (s) { return '<option value="' + esc(s.Company) + '">' + esc(s.Company + (s.Trade ? " · " + s.Trade : "")) + "</option>"; }).join("") + '<option value="__new">+ New company (not in the directory)</option></select><input id="sb-new" placeholder="New company name" style="display:none"><button class="btn" id="sb-go">Add to job</button><span id="sb-msg" class="mut"></span></div>' : "") + "</div>";
-  h += '<div class="scroll"><table class="t stack sbt"><thead><tr><th>Company</th><th>COIs for this job</th><th>Status</th><th></th></tr></thead><tbody>' +
+  h += '<div class="scroll"><table class="t stack sbt"><thead><tr><th>Company</th><th>COIs for this job</th><th>Status</th></tr></thead><tbody>' +
     (ros.length ? ros.map(function (r) {
       var st = coiStatus(r), cs = jobCOIs(job, r.Company).sort(by("Coverage"));
-      return '<tr data-r="' + esc(r.id) + '"><td data-l="Company"><b>' + esc(r.Company) + "</b>" + (r.Trade ? '<div class="mut sm">' + esc(r.Trade) + "</div>" : "") + "</td>" +
+      return '<tr data-r="' + esc(r.id) + '"><td data-l="Company"><b>' + esc(r.Company) + "</b>" + (r.Trade ? '<div class="mut sm">' + esc(r.Trade) + "</div>" : "") + (canEdit ? '<div class="acts" style="margin-top:8px"><button class="btn sm" data-ac="' + esc(r.id) + '">+ COI</button><button class="btn ghost sm" data-rm="' + esc(r.id) + '">Remove</button><label class="nc"><input type="checkbox" data-nc="' + esc(r.id) + '"' + (r.NoCOI === "Yes" ? " checked" : "") + '> No COI needed</label></div>' : "") + "</td>" +
         '<td data-l="COIs">' + (cs.length ? cs.map(function (c) { var e = expiry(c.Expires), f = rows(c.Certificate)[0];
           return '<div class="coi"><span class="chip ' + e.c + '">' + esc(c.Coverage || "COI") + " · " + esc(c.Expires ? fd(c.Expires) : "no date") + "</span>" + (c.Carrier ? ' <span class="mut sm">' + esc(c.Carrier) + "</span>" : "") +
             (f ? ' <a class="coiview" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Open the certificate">&#128196; View certificate</a>' : "") + (canEdit ? ' <button class="lnk" data-dc="' + esc(c.id) + '" title="Delete this COI">✕</button>' : "") + "</div>"; }).join("") : (r.NoCOI === "Yes" ? '<span class="mut">Vendor / supplier</span>' : '<span class="mut">None yet</span>')) +
         '<div class="coiform" id="cf-' + esc(r.id) + '" style="display:none"></div></td>' +
-        '<td data-l="Status"><span class="chip ' + st.c + '">' + esc(st.t) + "</span></td>" +
-        '<td data-l="">' + (canEdit ? '<div class="acts"><button class="btn sm" data-ac="' + esc(r.id) + '">+ COI</button><label class="nc"><input type="checkbox" data-nc="' + esc(r.id) + '"' + (r.NoCOI === "Yes" ? " checked" : "") + '> No COI needed</label><button class="btn ghost sm" data-rm="' + esc(r.id) + '">Remove</button></div>' : "") + "</td></tr>";
-    }).join("") : '<tr><td colspan="4" class="mut empty">No subs on this job yet. Add one above.</td></tr>') + "</tbody></table></div>";
+        '<td data-l="Status"><span class="chip ' + st.c + '">' + esc(st.t) + "</span></td></tr>";
+    }).join("") : '<tr><td colspan="3" class="mut empty">No subs on this job yet. Add one above.</td></tr>') + "</tbody></table></div>";
   E("gc-body").innerHTML = h;
   var byId = function (id) { return ros.find(function (x) { return String(x.id) === id; }); };
   if (E("sb-add")) {
