@@ -257,7 +257,7 @@ function loadJobs(){ pullAll(JOBTASKS,"JobNo,JobName,Active").then(function(rows
 
 /* ===== talks for a month ===== */
 async function talksFor(m){ var id=LISTS[TALK_LIST.toLowerCase()]; if(!id) return [];
-  var rows=await pullAll(id,"Title,Month,TalkOrder,Pages,Points,FilePath,FileUrl");
+  var rows=await pullAll(id,"Title,Month,TalkOrder,Pages,Points,FilePath,FileURL");
   return rows.filter(function(f){return String(f.Month||"").slice(0,7)===m;}).sort(function(a,b){return (+a.TalkOrder||0)-(+b.TalkOrder||0);}); }
 async function loadTalkById(id){ try{ var j=await gfetch(GRAPH+LISTS[TALK_LIST.toLowerCase()]+"/items/"+id+"?$expand=fields"); if(j&&j.fields){ j.fields._id=j.id; TALKS.push(j.fields); } }catch(e){} }
 async function loadTalks(){
@@ -298,7 +298,7 @@ async function openReader(t){
   try{ if(!window.pdfjsLib) throw new Error("PDF viewer didn't load");
     var pdf=await getPdf(t.FilePath); var pages=parsePages(t.Pages,pdf.numPages); if(!pages.length) pages=[1];
     await renderPages(pdf,pages,E("rPages"));
-  }catch(e){ E("rPages").innerHTML='<div class="empty">Couldn\'t open the PDF here ('+esc(e.message)+').'+(t.FileUrl?' <a href="'+esc(t.FileUrl)+'" target="_blank">Open it in SharePoint</a>':'')+'</div>'; }
+  }catch(e){ E("rPages").innerHTML='<div class="empty">Couldn\'t open the PDF here ('+esc(e.message)+').'+(t.FileURL?' <a href="'+esc(t.FileURL)+'" target="_blank">Open it in SharePoint</a>':'')+'</div>'; }
 }
 E("rSign").onclick=function(){ openSignoff(CUR); };
 
@@ -450,7 +450,7 @@ E("uSave").onclick=async function(){
     var up=await gfetch(SITEURL+"/drive/root:/"+encPath(path)+":/content",{method:"PUT",headers:{"Content-Type":"application/pdf"},body:UP.file});
     var existing=(await talksFor(mo)).length;
     for(var i=0;i<UP.talks.length;i++){ var t=UP.talks[i]; m.textContent="Saving talk "+(i+1)+" of "+UP.talks.length+"…";
-      var f=onlyCols(TALK_LIST,{Title:t.title.trim(),Month:mo+"-01T12:00:00Z",TalkOrder:existing+i+1,Pages:t.pages.trim(),Points:t.points.trim(),FilePath:path,FileUrl:up.webUrl||""});
+      var f=onlyCols(TALK_LIST,{Title:t.title.trim(),Month:mo+"-01T12:00:00Z",TalkOrder:existing+i+1,Pages:t.pages.trim(),Points:t.points.trim(),FilePath:path,FileURL:up.webUrl||""});
       await gfetch(GRAPH+listId+"/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:f})}); }
     m.className="msg ok"; m.textContent="Posted "+UP.talks.length+" talks for "+monthName(mo)+". Crews can read them now."; UP=null; E("uRows").innerHTML=""; E("uFile").value=""; E("uSave").style.display="none"; E("uAddRow").style.display="none";
     loadManage(); if(E("month").value===mo) loadTalks();
@@ -460,7 +460,7 @@ E("uSave").onclick=async function(){
 async function loadManage(){
   var mo=E("uMonth").value; E("mLabel").textContent=monthName(mo); E("mList").innerHTML='<div class="empty">Loading…</div>';
   try{ var ts=await talksFor(mo);
-    E("mList").innerHTML=ts.length?ts.map(function(t,i){ return '<div class="talk"><div class="num">'+(i+1)+'</div><div class="m"><div class="t">'+esc(t.Title)+'</div><div class="s">Pages '+esc(t.Pages||"")+(t.FileUrl?' · <a href="'+esc(t.FileUrl)+'" target="_blank" style="color:#d7191f">PDF</a>':'')+'</div></div><div class="b"><button class="btn btn-d" data-rm="'+t._id+'">Remove</button></div></div>'; }).join(""):'<div class="empty">Nothing posted for this month yet.</div>';
+    E("mList").innerHTML=ts.length?ts.map(function(t,i){ return '<div class="talk"><div class="num">'+(i+1)+'</div><div class="m"><div class="t">'+esc(t.Title)+'</div><div class="s">Pages '+esc(t.Pages||"")+(t.FileURL?' · <a href="'+esc(t.FileURL)+'" target="_blank" style="color:#d7191f">PDF</a>':'')+'</div></div><div class="b"><button class="btn btn-d" data-rm="'+t._id+'">Remove</button></div></div>'; }).join(""):'<div class="empty">Nothing posted for this month yet.</div>';
     E("mList").querySelectorAll("[data-rm]").forEach(function(b){ b.onclick=async function(){ if(!confirm("Remove this talk from the portal? The PDF stays in SharePoint and past sign-offs are kept.")) return;
       try{ await gfetch(GRAPH+LISTS[TALK_LIST.toLowerCase()]+"/items/"+b.getAttribute("data-rm"),{method:"DELETE"}); loadManage(); if(E("month").value===mo) loadTalks(); }catch(e){ alert("Couldn't remove: "+e.message); } }; });
   }catch(e){ E("mList").innerHTML='<div class="empty">Couldn\'t load ('+esc(e.message)+').</div>'; }
