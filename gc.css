@@ -186,3 +186,4 @@
 
 .gc .coi{margin:2px 0;white-space:nowrap}.gc .coiform .flt{flex-wrap:wrap}.gc .sbt td{vertical-align:top}
 .gc .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gc .acts label.nc,.gc .coiform label{display:inline-flex;flex-direction:row;align-items:center;gap:5px;margin:0;font-size:13px;color:var(--mut);white-space:nowrap;font-weight:400}.gc .acts label.nc input{width:auto;min-height:0}.gc .sbt th:last-child{width:330px}
+.gc .coiview{font-size:13px;font-weight:600;white-space:nowrap;margin-left:4px}
