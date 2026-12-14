@@ -588,11 +588,12 @@ VIEWS.dashboard = async function () {
 };
 
 VIEWS.compliance = async function () {
-  await Promise.all(["subs", "fleet", "employees", "gcdaily", "jobs"].map(store.load));
+  await Promise.all(["subs", "fleet", "employees", "gcdaily", "jobs", "jobsubs", "subcois"].map(store.load));
+  function certLink(c) { var f = c && rows(c.Certificate)[0]; return f ? ' <a class="coiview" href="' + esc(f.url) + '" target="_blank" rel="noopener">&#128196; View certificate</a>' : ""; }
   var D = S.data, out = [];
   function sec(title, items, empty) { return '<section class="cs"><h2 class="h2">' + esc(title) + ' <span class="chip ' + (items.length ? "red" : "green") + '">' + (items.length || "OK") + "</span></h2>" + (items.length ? '<div class="scroll"><table class="t stack"><tbody>' + items.join("") + "</tbody></table></div>" : '<p class="mut">' + empty + "</p>") + "</section>"; }
   function line(a, b, d) { var e = expiry(d); return '<tr><td data-l="">' + a + '</td><td data-l="" class="mut">' + esc(b) + '</td><td data-l=""><span class="chip ' + e.c + '">' + esc(e.t) + "</span></td></tr>"; }
-  var ins = coiProblems(S.job).map(function (p) { return p.d ? line("<b>" + esc(p.r.Company) + "</b> · " + esc(p.r.JobNo), p.what, p.d) : '<tr><td data-l=""><b>' + esc(p.r.Company) + "</b> · " + esc(p.r.JobNo) + '</td><td class="mut" data-l="">COI</td><td data-l=""><span class="chip red">None on file for this job</span></td></tr>'; }); D.subs.forEach(function (s) { if (s.W9OnFile === "No") ins.push('<tr><td data-l=""><b>' + esc(s.Company) + '</b></td><td class="mut" data-l="">W-9</td><td data-l=""><span class="chip red">Missing</span></td></tr>'); });
+  var ins = coiProblems(S.job).map(function (p) { return p.d ? line("<b>" + esc(p.r.Company) + "</b> · " + esc(p.r.JobNo) + certLink(p.c), p.what, p.d) : '<tr><td data-l=""><b>' + esc(p.r.Company) + "</b> · " + esc(p.r.JobNo) + '</td><td class="mut" data-l="">COI</td><td data-l=""><span class="chip red">None on file for this job</span></td></tr>'; }); D.subs.forEach(function (s) { if (s.W9OnFile === "No") ins.push('<tr><td data-l=""><b>' + esc(s.Company) + '</b></td><td class="mut" data-l="">W-9</td><td data-l=""><span class="chip red">Missing</span></td></tr>'); });
   var fl = []; D.fleet.filter(function (f) { return f.Status !== "Sold"; }).forEach(function (f) { [["RegExpires", "Registration"], ["InsExpires", "Insurance card"], ["InspectionDue", "Annual inspection"]].forEach(function (p) { if (f[p[0]] && days(T0, f[p[0]]) <= 30) fl.push(line("<b>" + esc(f.UnitNo) + "</b> " + esc(f.Description), p[1], f[p[0]])); }); if (f.NextServiceAt && f.Meter && f.NextServiceAt - f.Meter <= 0) fl.push('<tr><td data-l=""><b>' + esc(f.UnitNo) + "</b> " + esc(f.Description) + '</td><td class="mut" data-l="">Service</td><td data-l=""><span class="chip red">Overdue at ' + num(f.Meter) + "</span></td></tr>"); });
   var em = []; D.employees.filter(function (e) { return e.Active !== "No"; }).forEach(function (e) { [["FirstAidExpires", "First aid / CPR"], ["DLExpires", "Driver's license"]].forEach(function (p) { if (e[p[0]] && days(T0, e[p[0]]) <= 30) em.push(line("<b>" + esc(e.EmployeeName) + "</b>", p[1], e[p[0]])); }); });
   var miss = [], tb = [];
@@ -603,12 +604,16 @@ VIEWS.compliance = async function () {
   });
   var cp = D.jobs.filter(function (j) { return j.Active !== "No" && j.CertifiedPayroll === "Yes"; });
   E("gc-act").innerHTML = '<span class="mut">As of ' + fd(T0) + "</span>";
-  E("gc-body").innerHTML = sec("Subcontractor insurance & paperwork (30-day window)", ins, "Every approved sub is covered for the next 30 days.") +
+  var onFile = (D.subcois || []).filter(function (c) { return activeJob(c.JobNo) && (!S.job || c.JobNo === S.job); }).sort(function (a, b) { return (a.JobNo + a.Company + (a.Coverage || "")).localeCompare(b.JobNo + b.Company + (b.Coverage || "")); });
+  var coiSec = '<section class="cs"><h2 class="h2">COIs on file <span class="chip grey">' + onFile.length + '</span> <button class="lnk" id="cmp-subs" style="font-size:13px;font-weight:600">Add or manage COIs &rarr;</button></h2>' +
+    (onFile.length ? '<div class="scroll"><table class="t stack"><tbody>' + onFile.map(function (c) { var e = expiry(c.Expires); return '<tr><td data-l=""><b>' + esc(c.Company) + "</b> · " + esc(c.JobNo) + '</td><td data-l="" class="mut">' + esc(c.Coverage || "COI") + (c.Carrier ? " · " + esc(c.Carrier) : "") + '</td><td data-l=""><span class="chip ' + e.c + '">' + (c.Expires ? "Expires " + fd(c.Expires) : "No date") + "</span></td><td data-l=\"\">" + (certLink(c) || '<span class="mut sm">No copy attached</span>') + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="mut">No COIs entered' + (S.job ? " for this job" : "") + " yet.</p>") + "</section>";
+  E("gc-body").innerHTML = sec("Subcontractor insurance & paperwork (30-day window)", ins, "Every approved sub is covered for the next 30 days.") + coiSec +
     sec("Fleet renewals & service", fl, "No registrations, insurance cards or inspections due in 30 days.") +
     sec("Employee certifications", em, "Nothing expiring.") +
     sec("Missing daily reports (last 10 workdays)", miss, "Every active job has a daily report for each workday.") +
     sec("Toolbox talks", tb, "Every active job held a toolbox talk this week.") +
     '<section class="cs"><h2 class="h2">Certified payroll jobs</h2><p>' + (cp.length ? cp.map(function (j) { return "<b>" + esc(j.JobNo) + "</b> " + esc(j.JobName); }).join(" · ") + '<br><span class="mut">Weekly WH-347 due from Bassett and every sub on these jobs.</span>' : '<span class="mut">None.</span>') + "</p></section>";
+  if (E("cmp-subs")) E("cmp-subs").onclick = function () { go("subs"); };
 };
 
 VIEWS.schedule = async function (m) {
@@ -1286,7 +1291,7 @@ function coiProblems(jobFilter) {
     if (!activeJob(r.JobNo) || (jobFilter && r.JobNo !== jobFilter) || r.NoCOI === "Yes") return;
     var cs = jobCOIs(r.JobNo, r.Company);
     if (!cs.length) { out.push({ r: r, what: "COI", d: "" }); return; }
-    cs.forEach(function (c) { if (c.Expires && days(T0, c.Expires) <= 30) out.push({ r: r, what: c.Coverage || "COI", d: c.Expires }); });
+    cs.forEach(function (c) { if (c.Expires && days(T0, c.Expires) <= 30) out.push({ r: r, what: c.Coverage || "COI", d: c.Expires, c: c }); });
   });
   return out;
 }
