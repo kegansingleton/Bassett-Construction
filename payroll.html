@@ -50,7 +50,7 @@ tfoot td{border:none;text-align:center;font-weight:700;color:#374151}
 .gate{position:fixed;inset:0;background:linear-gradient(135deg,var(--r),var(--r2));display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center}
 .gate button{background:#fff;color:var(--r2);border:none;border-radius:10px;padding:13px 22px;font-size:15px;font-weight:700;cursor:pointer}
 @media print{header,.controls,.noprint,.legend{display:none!important}.gridwrap{border:none}td.note textarea{border:none}body{background:#fff}td.day .auto{display:none}}
-</style>
+td.day .fnm{display:block;font-size:11px;line-height:1;margin-top:2px;cursor:help}.chips .fn{background:#fff7ed;color:#7a2e0e}</style>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.4/lib/msal-browser.min.js"></script>
 <link rel="icon" type="image/png" href="/favicon-32.png">
 </head>
@@ -117,18 +117,19 @@ async function boot(a){
 /* ===== one week ===== */
 async function buildWeek(ws){
   var days=[]; for(var i=0;i<7;i++) days.push(iso(addDays(ws,i))); var a=days[0], b=days[6];
-  var tc; try{ tc=await pull(L.tc,"WorkDate,EmployeeNumber,EmployeeName,PayType,JobNo,Hours,Overtime","fields/WorkDate ge '"+a+"T00:00:00Z' and fields/WorkDate le '"+b+"T23:59:59Z'"); }
-  catch(e){ tc=(await pull(L.tc,"WorkDate,EmployeeNumber,EmployeeName,PayType,JobNo,Hours,Overtime")).filter(function(r){ var d=String(r.WorkDate||"").slice(0,10); return d>=a&&d<=b; }); }
+  var tc; try{ tc=await pull(L.tc,"WorkDate,EmployeeNumber,EmployeeName,PayType,JobNo,Hours,Overtime,Notes","fields/WorkDate ge '"+a+"T00:00:00Z' and fields/WorkDate le '"+b+"T23:59:59Z'"); }
+  catch(e){ tc=(await pull(L.tc,"WorkDate,EmployeeNumber,EmployeeName,PayType,JobNo,Hours,Overtime,Notes")).filter(function(r){ var d=String(r.WorkDate||"").slice(0,10); return d>=a&&d<=b; }); }
   var ab=[]; try{ ab=(await pull(L.abs,"EmployeeNumber,EmployeeName,AbsenceType,DateFrom,DateTo,ApprovalStatus")).filter(function(r){ var f=String(r.DateFrom||"").slice(0,10), t=String(r.DateTo||r.DateFrom||"").slice(0,10); return f&&f<=b&&t>=a&&!/denied|reject/i.test(r.ApprovalStatus||""); }); }catch(e){}
   var ps=[]; try{ ps=(await pull(L.ps,"Title,WeekStart,EmployeeNumber,Kind,Marks,Notes,FinalizedBy,FinalizedAt")).filter(function(r){ return r.WeekStart===a; }); }catch(e){}
   var M={ws:ws,wsKey:a,days:days,rows:{},week:ps.filter(function(r){return r.Kind==="week";})[0]||null};
   function row(num,name){ num=String(num||"").trim(); var k=num||("name:"+String(name||"").toLowerCase());
     if(!M.rows[k]){ var e=EMPS.filter(function(x){ return num&&String(x.EmployeeNumber||"").trim()===num; })[0]||EMPS.filter(function(x){ return String(x.EmployeeName||"").trim().toLowerCase()===String(name||"").trim().toLowerCase(); })[0];
       M.rows[k]={key:k,num:num||(e?String(e.EmployeeNumber||""):""),name:lastFirst(name||(e&&e.EmployeeName)||""),day:{},marks:{},notes:"",item:null};
-      days.forEach(function(d){ M.rows[k].day[d]={h:0,pt:"",otFlag:false,abs:""}; }); }
+      days.forEach(function(d){ M.rows[k].day[d]={h:0,pt:"",otFlag:false,abs:"",fn:[]}; }); }
     return M.rows[k]; }
   EMPS.forEach(function(e){ if((e.Active||"Yes")!=="No"&&String(e.EmployeeNumber||"").trim()) row(e.EmployeeNumber,e.EmployeeName); });
   tc.forEach(function(t){ var d=String(t.WorkDate||"").slice(0,10); if(days.indexOf(d)<0) return; var c=row(t.EmployeeNumber,t.EmployeeName).day[d], pt=t.PayType||"Regular";
+    if(t.Notes&&c.fn.indexOf(t.Notes)<0) c.fn.push(t.Notes);
     if(pt!=="Regular"){ c.pt=pt; return; } c.h+=parseFloat(t.Hours)||0; if(yes(t.Overtime)) c.otFlag=true; });
   ab.forEach(function(x){ var r=row(x.EmployeeNumber,x.EmployeeName), f=String(x.DateFrom).slice(0,10), t=String(x.DateTo||x.DateFrom).slice(0,10);
     days.forEach(function(d){ if(d>=f&&d<=t&&!r.day[d].pt) r.day[d].abs=x.AbsenceType||"Absent"; }); });
@@ -143,6 +144,7 @@ function compute(M,r){ var run=0; r.total=0;
   r.mark={}; r.ot={}; M.days.forEach(function(d){ var m=r.marks[d]; r.ot[d]=m==="ot"||(r.day[d].autoOT&&m!=="none"); r.mark[d]=m==="pd"?"pd":(r.ot[d]?"ot":""); });
   var pdN=M.days.filter(function(d){return r.mark[d]==="pd";}).length, ots=M.days.filter(function(d){return r.ot[d];});
   r.pdNote=pdN?"Per diem "+pdN+" day"+(pdN===1?"":"s"):""; r.otNote=ots.length?ots.map(md).join(", ")+" OT":"";
+  r.fnNote=M.days.filter(function(d){return r.day[d].fn.length;}).map(function(d){return md(d)+" "+r.day[d].fn.join(" / ");}).join("; ");
   r.abNote=M.days.filter(function(d){return r.day[d].pt||r.day[d].abs;}).map(function(d){return md(d)+" "+(r.day[d].pt||r.day[d].abs);}).join(", ");
 }
 async function load(){
@@ -160,8 +162,8 @@ function render(){
   sortedRows(M).forEach(function(r){
     h+='<tr data-k="'+esc(r.key)+'"><td class="num">'+esc(r.num)+'</td><td class="nm">'+esc(r.name)+'</td>';
     M.days.forEach(function(d){ var c=r.day[d], mk=r.mark[d], tag=c.pt||c.abs;
-      h+='<td class="day'+(mk?" "+mk:"")+'" data-d="'+d+'">'+(c.h?r2(c.h):"")+(tag?'<span class="pt">'+esc(tag)+'</span>':'')+(r.ot[d]&&!r.marks[d]?'<span class="auto" title="Over 40 hours for the week">OT</span>':(r.ot[d]&&mk==="pd"?'<span class="auto">OT</span>':''))+'</td>'; });
-    h+='<td class="tot">'+(r.total?r2(r.total):"0")+'</td><td class="note"><div class="chips">'+(r.pdNote?'<span class="pd">'+esc(r.pdNote)+'</span>':'')+(r.otNote?'<span class="ot">'+esc(r.otNote)+'</span>':'')+(r.abNote?'<span class="ab">'+esc(r.abNote)+'</span>':'')+'</div><textarea data-k="'+esc(r.key)+'"'+(lk?" readonly":"")+' placeholder="Notes (FMLA, advances, etc.)">'+esc(r.notes)+'</textarea></td></tr>';
+      h+='<td class="day'+(mk?" "+mk:"")+'" data-d="'+d+'">'+(c.h?r2(c.h):"")+(tag?'<span class="pt">'+esc(tag)+'</span>':'')+(r.ot[d]&&!r.marks[d]?'<span class="auto" title="Over 40 hours for the week">OT</span>':(r.ot[d]&&mk==="pd"?'<span class="auto">OT</span>':''))+(c.fn.length?'<span class="fnm" title="'+esc("Foreman note: "+c.fn.join(" / "))+'">&#128221;</span>':'')+'</td>'; });
+    h+='<td class="tot">'+(r.total?r2(r.total):"0")+'</td><td class="note"><div class="chips">'+(r.pdNote?'<span class="pd">'+esc(r.pdNote)+'</span>':'')+(r.otNote?'<span class="ot">'+esc(r.otNote)+'</span>':'')+(r.abNote?'<span class="ab">'+esc(r.abNote)+'</span>':'')+(r.fnNote?'<span class="fn" title="From the foreman\'s timecard">&#128221; '+esc(r.fnNote)+'</span>':'')+'</div><textarea data-k="'+esc(r.key)+'"'+(lk?" readonly":"")+' placeholder="Notes (FMLA, advances, etc.)">'+esc(r.notes)+'</textarea></td></tr>';
   });
   h+='</tbody><tfoot><tr><td></td><td></td>'+M.days.map(function(d){ var s=0; Object.keys(M.rows).forEach(function(k){ s+=M.rows[k].day[d].h; }); return '<td>'+r2(s)+'</td>'; }).join("")+'<td></td><td></td></tr></tfoot></table>';
   E("grid").innerHTML=h;
