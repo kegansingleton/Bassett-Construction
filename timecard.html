@@ -68,7 +68,7 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 .msg.err{background:#fde8e8;color:#b91c1c;display:block}
 .load{text-align:center;color:var(--mut);padding:30px;font-size:14px}
 .req{color:var(--vm)}
-.otseg.site button.on{background:#1f2937;color:#fff;border-color:#1f2937}</style>
+.otseg.site button.on{background:#1f2937;color:#fff;border-color:#1f2937}#summary tr.tcn td{padding:0 0 8px;border-top:0;text-align:left}#summary .tcn-add{background:none;border:0;color:#475467;font:inherit;font-size:13px;font-weight:600;padding:2px 0;cursor:pointer;text-decoration:underline}#summary .tcn-in{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid #d0d5dd;border-radius:8px}</style>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="/favicon-32.png">
@@ -151,6 +151,8 @@ var msalApp=new msal.PublicClientApplication(MSAL_CONFIG);
 var account=null, loginEmail="", loginName="";
 var REF={emp:[],jobs:[],map:{}};
 var crewSel={}; // empNo -> {num,name}
+var TCNOTES={}; // empNo -> foreman note for the day
+function tcEsc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
 var entries=[]; // {id,pay,ot,job,jobName,phase,line,hours,apply:{empNo:true}}
 var OT_COL=null;   /* Timecard Entries "Overtime" column (Yes/No or text) — OT toggle only shows once it exists */
 var eid=1;
@@ -335,8 +337,10 @@ function renderSummary(){
   var el=document.getElementById("summary");
   var crew=Object.values(crewSel);
   if(crew.length===0){el.innerHTML='<span class="hint">Add crew and entries to see totals.</span>';return;}
-  var rows=crew.map(function(c){var h=tot[c.num]||0;var bad=((h===0&&!mark[c.num])||h>16);return '<tr class="'+(bad?"bad":"")+'"><td>'+c.name+'</td><td>'+(h?h+" hrs":(mark[c.num]?"":"—"))+(mark[c.num]?' <span style="color:#1d4ed8;font-weight:800">'+mark[c.num]+'</span>':'')+(ot[c.num]?' <span style="color:#b45309;font-weight:800">('+ot[c.num]+' OT)</span>':'')+'</td></tr>';}).join("");
-  el.innerHTML='<table>'+rows+'</table><div class="hint">Flagged red = no hours (and not marked sick, vacation or holiday) or over 16. Double-check before submitting.</div>';
+  var rows=crew.map(function(c){var h=tot[c.num]||0;var bad=((h===0&&!mark[c.num])||h>16);var nt=TCNOTES[c.num]||"";return '<tr class="'+(bad?"bad":"")+'"><td>'+c.name+'</td><td>'+(h?h+" hrs":(mark[c.num]?"":"—"))+(mark[c.num]?' <span style="color:#1d4ed8;font-weight:800">'+mark[c.num]+'</span>':'')+(ot[c.num]?' <span style="color:#b45309;font-weight:800">('+ot[c.num]+' OT)</span>':'')+'</td></tr><tr class="tcn"><td colspan="2">'+(nt?'':'<button type="button" class="tcn-add" data-n="'+c.num+'">+ Note</button>')+'<input type="text" maxlength="250" class="tcn-in" data-n="'+c.num+'" placeholder="Note for '+tcEsc(c.name)+' (e.g. left early for doctor appt)" value="'+tcEsc(nt)+'"'+(nt?'':' style="display:none"')+'></td></tr>';}).join("");
+  el.innerHTML='<table>'+rows+'</table><div class="hint">Flagged red = no hours (and not marked sick, vacation or holiday) or over 16. Double-check before submitting. Use <b>+ Note</b> to explain short or long days; the office sees it; it never goes into the Vista upload.</div>';
+  el.querySelectorAll(".tcn-add").forEach(function(b){ b.onclick=function(){ var i=el.querySelector('.tcn-in[data-n="'+b.getAttribute("data-n")+'"]'); b.style.display="none"; i.style.display=""; i.focus(); }; });
+  el.querySelectorAll(".tcn-in").forEach(function(i){ i.oninput=function(){ var v=i.value.trim(); if(v) TCNOTES[i.getAttribute("data-n")]=v; else delete TCNOTES[i.getAttribute("data-n")]; }; });
 }
 
 /* ============ SUBMIT ============ */
@@ -412,7 +416,7 @@ async function submit(){
           EmployeeNumber:n, EmployeeName:crewSel[n].name, PayType:en.pay,
           JobNo:en.pay==="Regular"?en.job:"", JobName:en.pay==="Regular"?en.jobName:"",
           PhaseCode:en.pay==="Regular"?en.phase:"", LineNum:en.pay==="Regular"?en.line:"",
-          Hours:h, Foreman:loginName, ForemanEmail:loginEmail, WorkLocation:(en.pay==="Regular"?(en.site||"Onsite"):"")
+          Hours:h, Notes:(TCNOTES[n]||""), Foreman:loginName, ForemanEmail:loginEmail, WorkLocation:(en.pay==="Regular"?(en.site||"Onsite"):"")
         });
         if(OT_COL){ var isOt=(en.pay==="Regular"&&!!en.ot); rows[rows.length-1].Overtime=OT_COL.boolean?isOt:(isOt?"Yes":"No"); }
       });
@@ -434,7 +438,7 @@ async function submit(){
     }
     if(window.VMDraft)VMDraft.clear("vm_tc_draft_v1");msg.className="msg ok"; msg.textContent="✓ Submitted "+ok+" time lines for "+crew.length+" crew on "+fmtDateText(iso)+". You can close this or enter another day.";
     var fabSeen={}, fabList=[]; rows.forEach(function(r){ if(FAB_CODES[r.PhaseCode]){ var k=r.JobNo+"|"+r.PhaseCode; if(!fabSeen[k]){ fabSeen[k]=1; fabList.push({job:r.JobNo,phase:r.PhaseCode,name:FAB_CODES[r.PhaseCode]}); } } });
-    entries=[]; addEntry(); renderEntries(); renderSummary();
+    entries=[]; TCNOTES={}; addEntry(); renderEntries(); renderSummary();
     window.scrollTo({top:0,behavior:"smooth"});
     if(fabList.length) showFabNudge(fabList);
   }catch(e){ msg.className="msg err"; msg.textContent="Submit failed: "+e.message; }
