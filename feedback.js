@@ -209,3 +209,4 @@
         $("vmfbMsg").style.cursor="pointer"; $("vmfbMsg").onclick=function(){ location.href=("mailto:"+(APP.reportsTo)+"?subject=")+encodeURIComponent("Portal problem: "+page)+"&body="+encodeURIComponent(body); }; } };
   });
 })();
+(function(){ try{ var s=document.createElement("style"); s.textContent="@media print{[data-html2canvas-ignore],#vmHome,#vmInstall{display:none!important}}"; (document.head||document.documentElement).appendChild(s); }catch(e){} })();
