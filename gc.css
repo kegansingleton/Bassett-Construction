@@ -188,3 +188,4 @@
 .gc .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gc .acts label.nc,.gc .coiform label{display:inline-flex;flex-direction:row;align-items:center;gap:5px;margin:0;font-size:13px;color:var(--mut);white-space:nowrap;font-weight:400}.gc .acts label.nc input{width:auto;min-height:0}.gc .sbt th:last-child{width:330px}
 .gc .coiview{font-size:13px;font-weight:600;white-space:nowrap;margin-left:4px}
 @media(max-width:600px){.gc .sbt.stack td{display:block;text-align:left;padding:4px 12px}.gc .sbt.stack td::before{display:block;margin-bottom:3px}.gc .sbt td:first-child{min-width:0}.gc .sbt .acts{margin-top:8px}}
+.gc .card label.gdl{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}.gc .card label.gdl input{width:auto;height:auto;padding:7px 9px}
