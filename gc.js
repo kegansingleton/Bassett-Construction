@@ -889,9 +889,22 @@ function dailyEmailHtml(r) {
     '<p style="font-size:12px;color:#666;margin-top:18px">Bassett Construction Company · sent from the employee portal</p></div>';
 }
 
+/* clean print / PDF of one daily report: just the report in its own window (no portal menus, Home or Problem buttons).
+   The window title becomes the PDF file name. */
+function printDaily(r) {
+  var name = "Daily Report " + String(r.JobNo || "").replace(/\.$/, "") + " " + String(r.ReportDate || "").slice(0, 10);
+  var w = window.open("", "_blank");
+  if (!w) { try { window.print(); } catch (e) {} return; }
+  var logo = new URL(GC.logo || "logo.png", location.href).href;
+  w.document.open();
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(name) + '</title><style>@page{margin:0.5in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1c2230}table{page-break-inside:auto}tr,img{page-break-inside:avoid}h3{page-break-after:avoid}.bar{position:sticky;top:0;background:#f3f4f6;border-bottom:1px solid #d0d5dd;padding:10px;text-align:center;font:600 14px Arial}.bar button{font:600 14px Arial;padding:8px 18px;margin:0 4px;border-radius:8px;border:1px solid #8f0f14;background:#8f0f14;color:#fff;cursor:pointer}.bar button.g{background:#fff;color:#8f0f14}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save as PDF</button><button class="g" onclick="window.close()">Close</button></div><div style="padding:18px 6px 0"><img src="' + logo + '" alt="" style="height:48px;margin-bottom:10px">' + dailyEmailHtml(r) + '</div></body></html>');
+  w.document.close();
+  var go2 = function () { try { w.focus(); w.print(); } catch (e) {} };
+  var im = w.document.images, left = im.length; if (!left) setTimeout(go2, 300); else Array.prototype.forEach.call(im, function (i) { if (i.complete) { if (!--left) setTimeout(go2, 300); } else i.onload = i.onerror = function () { if (!--left) setTimeout(go2, 300); }; });
+}
 VIEWS.gcdailyDetail = function (m, r) {
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button> <button class="btn ghost" id="gc-edit">Edit</button> <button class="btn" id="gc-pr">Print / PDF</button>';
-  E("gc-back").onclick = function () { go("gcdaily"); }; E("gc-edit").onclick = function () { go("gcdaily", "form", r); }; E("gc-pr").onclick = function () { try { window.print(); } catch (e) {} };
+  E("gc-back").onclick = function () { go("gcdaily"); }; E("gc-edit").onclick = function () { go("gcdaily", "form", r); }; E("gc-pr").onclick = function () { printDaily(r); };
   function tbl(title, data, cols) { data = rows(data); if (!data.length) return ""; return "<h3>" + esc(title) + '</h3><div class="scroll"><table class="t"><thead><tr>' + cols.map(function (c) { return "<th>" + esc(c[1]) + "</th>"; }).join("") + "</tr></thead><tbody>" + data.map(function (x) { return "<tr>" + cols.map(function (c) { return "<td>" + esc(x[c[0]]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>"; }
   var subs = rows(r.SubsOnSite), sp = rows(r.SelfPerform);
   var men = sum(subs, function (s) { return s.Headcount; }) + sp.length, hrs = sum(subs, function (s) { return s.Hours; }) + sum(sp, function (s) { return s.Hours; });
