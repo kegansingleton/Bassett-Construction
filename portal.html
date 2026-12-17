@@ -98,7 +98,6 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
    Hidden buttons are a convenience only; each page still checks access itself. */
 var T={
  timecard:{h:"/timecard.html",i:"&#128337;",n:"Daily Timecard",s:"Foremen: enter crew time"},
- dailylog:{h:"/",i:"&#128221;",n:"Daily Field Log",s:"The day's field report"},
  lookahead:{h:"/lookahead.html",i:"&#128301;",n:"2-Week Look-Ahead",s:"Plan the next two weeks"},
  pretask:{h:"/pretask.html",i:"&#129466;",n:"Pre-Task Plan",s:"Morning JHA & crew sign-on"},
  tm:{h:"/tmticket.html",i:"&#9997;&#65039;",n:"T&M Ticket",s:"Extra work, signed by the customer"},
@@ -211,8 +210,8 @@ async function loadDue(tok,em,myName){
   var q=function(s){ return String(s).replace(/'/g,"''"); };
   var jobs=[];
   if(ROLE.foreman){
-    jobs.push(rows(tok,APP.list("dailylogs"),"LogDate,LoginEmail","fields/LoginEmail eq '"+q(em)+"'").then(function(r){ if(!weekday) return; var done=r.some(function(x){return d10(x.LogDate)===today;});
-      pills.push({o:1,c:done?"ok":(late?"bad":"warn"),t:done?"&#10003; Daily log in":"Daily log due today",h:"/"}); }).catch(function(){}));
+    jobs.push(rows(tok,APP.list("gcdaily"),"ReportDate,SubmittedByEmail","fields/SubmittedByEmail eq '"+q(em)+"'").then(function(r){ if(!weekday) return; var done=r.some(function(x){return d10(x.ReportDate)===today;});
+      pills.push({o:1,c:done?"ok":(late?"bad":"warn"),t:done?"&#10003; Daily report in":"Daily report due today",h:"/gc.html#gcdaily"}); }).catch(function(){}));
     jobs.push(rows(tok,APP.list("timecards"),"WorkDate,ForemanEmail","fields/ForemanEmail eq '"+q(em)+"'").then(function(r){ if(!weekday) return; var done=r.some(function(x){return d10(x.WorkDate)===today;});
       pills.push({o:2,c:done?"ok":(late?"bad":"warn"),t:done?"&#10003; Timecard in":"Timecard due today",h:"/timecard.html"}); }).catch(function(){}));
     if(T.lookahead) jobs.push(rows(tok,APP.list("lookaheads"),"WeekOf,LoginEmail","fields/LoginEmail eq '"+q(em)+"'").then(function(r){ var done=r.some(function(x){ return d10(x.WeekOf)>=monday; });
