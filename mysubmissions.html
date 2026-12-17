@@ -85,7 +85,6 @@ td.oth{background:#eef4ff;color:#1e3a8a;font-weight:700;cursor:help}td.both{back
 <div class="wrap" id="app" style="display:none">
   <div class="tabs">
     <div class="tab on" data-tab="tc">Timecards</div>
-    <div class="tab" data-tab="logs">Daily Logs</div>
     <div class="tab" data-tab="look">Look-Aheads</div>
     <div class="tab" data-tab="svc">Service Reports</div>
     <div class="tab" data-tab="su">Start-Up Reports</div>
@@ -157,7 +156,7 @@ function afterLogin(acct){
   account=acct; msalApp.setActiveAccount(acct);
   loginEmail=(acct.username||"").toLowerCase(); loginName=acct.name||acct.username||"";
   E("gate").style.display="none"; E("app").style.display="block"; E("who").textContent=loginName;
-  loadTC(); loadEditable(); loadLogs(); loadLook(); loadSvc(); loadSU(); loadExtras();
+  loadTC(); loadEditable(); loadLook(); loadSvc(); loadSU(); loadExtras();
   if(/service|svc/.test(location.hash)){ var st=document.querySelector('.tab[data-tab="svc"]'); if(st) st.click(); }
   if(/shop/.test(location.hash)){ var sh=document.querySelector('.tab[data-tab="shop"]'); if(sh) setTimeout(function(){ sh.style.display=""; sh.click(); },50); }
   if(/startup|su$/.test(location.hash)){ var su=document.querySelector('.tab[data-tab="su"]'); if(su) su.click(); }
