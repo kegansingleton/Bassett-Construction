@@ -467,8 +467,10 @@ function form(m, rec) {
     if (miss.length) { E("gc-msg").innerHTML = '<span class="err">Fill in: ' + miss.map(function (f) { return esc(f.l || f.n); }).join(", ") + "</span>"; return; }
     if (m.key === "schedule" && subEdit && r.PendingPct !== "") r.PendingPct = +r.PendingPct;
     E("gc-msg").textContent = "Saving…";
-    if (m.key === "gcdaily") { r.SubmittedByEmail = r.SubmittedByEmail || S.me.email || ""; r.ReportHTML = dailyEmailHtml(r); }
-    try { var saved = await store.save(m.key, r); if (m.onSave) await m.onSave(saved, rec); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "list", VIEWS[m.custom + "Detail"] ? saved : null); }
+    var edits = isNew ? [] : fieldChanges(m, rec, r);
+    if (m.key === "gcdaily") { r.SubmittedByEmail = r.SubmittedByEmail || S.me.email || ""; r.ReportHTML = isNew ? dailyEmailHtml(r) : (rec.ReportHTML || dailyEmailHtml(rec)); }
+    if (!isNew && !edits.length && m.key === "gcdaily") { go(m.key, "detail", rec); return; }
+    try { var saved = await store.save(m.key, r); if (edits.length) await logEdit(m, saved, edits); if (m.onSave) await m.onSave(saved, rec); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "list", VIEWS[m.custom + "Detail"] ? saved : null); }
     catch (er) { E("gc-msg").innerHTML = '<span class="err">Not saved: ' + esc(er.message) + "</span>"; }
   };
 }
@@ -902,23 +904,62 @@ function dailyEmailHtml(r) {
     '<p style="font-size:12px;color:#666;margin-top:18px">Bassett Construction Company · sent from the employee portal</p></div>';
 }
 
+/* ---------- edit history (shared with Admin Review's "Edit Log" list) ---------- */
+var EDITLOG = "Edit Log";
+function fieldChanges(m, before, after) {
+  var out = [];
+  (m.fields || []).forEach(function (f) { if (f.n === "ReportHTML" || f.n === "SubmittedByEmail") return;
+    var show = function (v) { if (f.t === "R") return rows(v).map(function (x) { return Object.keys(x).filter(function (k) { return x[k] !== "" && x[k] != null; }).map(function (k) { return x[k]; }).join(" / "); }).join("; "); if (f.t === "P") { var n = rows(v).length; return n ? n + " photo" + (n === 1 ? "" : "s") : ""; } return v == null ? "" : String(v).slice(0, f.t === "D" ? 10 : undefined); };
+    var a = show(before[f.n]), b = show(after[f.n]); if (a !== b) out.push({ field: f.n, label: f.l || f.n, from: a, to: b }); });
+  return out;
+}
+async function logEdit(m, rec, changes) {
+  var label = m.title, item = (rec.JobNo ? rec.JobNo + " " : "") + String(rec.ReportDate || rec[m.fields[0].n] || "").slice(0, 10);
+  var entry = { Title: label + " #" + rec.id, ListName: m.key, ListLabel: label, ItemId: String(rec.id), ItemLabel: item, ChangedBy: S.me.name || "", ChangedByEmail: S.me.email || "", ChangedAt: new Date().toISOString(), Changes: JSON.stringify(changes) };
+  if (S.demo) { (S.data.__editlog = S.data.__editlog || []).push(entry); return; }
+  try { await gx("POST", "sites/" + APP.site + "/lists/" + encodeURIComponent(EDITLOG) + "/items", { fields: entry }); } catch (e) { /* the save itself worked; the log is best-effort */ }
+}
+async function editsFor(key, id) {
+  if (S.demo) return (S.data.__editlog || []).filter(function (l) { return l.ListName === key && l.ItemId === String(id); });
+  try { var out = [], url = "sites/" + APP.site + "/lists/" + encodeURIComponent(EDITLOG) + "/items?$expand=fields&$top=999";
+    while (url) { var j = await gx("GET", url); (j.value || []).forEach(function (it) { out.push(it.fields); }); url = j["@odata.nextLink"] || null; }
+    return out.filter(function (l) { return l.ListName === key && String(l.ItemId) === String(id); }).sort(function (a, b) { return String(a.ChangedAt).localeCompare(String(b.ChangedAt)); });
+  } catch (e) { return []; }
+}
+function editsHtml(log) {
+  if (!log.length) return "";
+  var cell = 'style="border:1px solid #d0d5dd;padding:4px 7px;text-align:left;vertical-align:top;font-size:12.5px"';
+  return '<h3 style="font-size:15px;margin:18px 0 6px;color:#8f0f14">Edits made in the portal</h3><table style="border-collapse:collapse;width:100%"><tr><th ' + cell + '>When</th><th ' + cell + '>Who</th><th ' + cell + '>Field</th><th ' + cell + '>Was</th><th ' + cell + '>Changed to</th></tr>' +
+    log.map(function (l) { var ch = []; try { ch = JSON.parse(l.Changes || "[]"); } catch (e) {} var when = new Date(l.ChangedAt); when = isNaN(when) ? String(l.ChangedAt || "") : when.toLocaleString("en-US", { month: "numeric", day: "numeric", year: "2-digit", hour: "numeric", minute: "2-digit" });
+      return ch.map(function (c, i) { return "<tr>" + (i ? "" : '<td ' + cell + ' rowspan="' + ch.length + '">' + esc(when) + '</td><td ' + cell + ' rowspan="' + ch.length + '">' + esc(l.ChangedBy || "") + "</td>") + "<td " + cell + "><b>" + esc(c.label || c.field) + "</b></td><td " + cell + ' style="color:#9a3412">' + esc(c.from) + "</td><td " + cell + ' style="color:#166534">' + esc(c.to) + "</td></tr>"; }).join(""); }).join("") + "</table>";
+}
 /* clean print / PDF of one daily report: just the report in its own window (no portal menus, Home or Problem buttons).
    The window title becomes the PDF file name. */
 function printDaily(r, list, name) {
   list = list || [r];
   name = name || ("Daily Report " + String(r.JobNo || "").replace(/\.$/, "") + " " + String(r.ReportDate || "").slice(0, 10));
   var w = window.open("", "_blank");
-  if (!w) { try { window.print(); } catch (e) {} return; }
+  if (!w) { alert("Your browser blocked the print window. Allow pop-ups for the portal and try again."); return; }
+  w.document.write("<p style='font-family:Arial;padding:20px'>Getting the report ready…</p>");
   var logo = new URL(GC.logo || "logo.png", location.href).href;
-  w.document.open();
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(name) + '</title><style>@page{margin:0.5in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1c2230}table{page-break-inside:auto}tr,img{page-break-inside:avoid}h3{page-break-after:avoid}.bar{position:sticky;top:0;background:#f3f4f6;border-bottom:1px solid #d0d5dd;padding:10px;text-align:center;font:600 14px Arial}.bar button{font:600 14px Arial;padding:8px 18px;margin:0 4px;border-radius:8px;border:1px solid #8f0f14;background:#8f0f14;color:#fff;cursor:pointer}.bar button.g{background:#fff;color:#8f0f14}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save as PDF</button><button class="g" onclick="window.close()">Close</button></div>' + list.map(function (x, i) { return '<div style="padding:18px 6px 0' + (i ? ';page-break-before:always' : '') + '"><img src="' + logo + '" alt="" style="height:48px;margin-bottom:10px">' + dailyEmailHtml(x) + '</div>'; }).join("") + '</body></html>');
-  w.document.close();
-  var go2 = function () { try { w.focus(); w.print(); } catch (e) {} };
-  var im = w.document.images, left = im.length; if (!left) setTimeout(go2, 300); else Array.prototype.forEach.call(im, function (i) { if (i.complete) { if (!--left) setTimeout(go2, 300); } else i.onload = i.onerror = function () { if (!--left) setTimeout(go2, 300); }; });
+  var page = function (inner, brk) { return '<div style="padding:18px 6px 0' + (brk ? ';page-break-before:always' : '') + '"><img src="' + logo + '" alt="" style="height:48px;margin-bottom:10px">' + inner + "</div>"; };
+  (async function () {
+    var body;
+    if (list.length === 1) {
+      var log = await editsFor("gcdaily", r.id);
+      body = page((log.length ? '<div style="font:700 12px Arial;color:#9a3412;margin-bottom:6px">CURRENT VERSION \u2014 edited after it was submitted (edits and the original follow)</div>' : "") + dailyEmailHtml(r) + editsHtml(log));
+      if (log.length && r.ReportHTML) body += page('<div style="font:700 12px Arial;color:#555;margin-bottom:6px">ORIGINAL AS SUBMITTED</div>' + r.ReportHTML, true);
+    } else body = list.map(function (x, i) { return page(dailyEmailHtml(x), i > 0); }).join("");
+    w.document.open();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(name) + '</title><style>@page{margin:0.5in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1c2230}tr,img{page-break-inside:avoid}h3{page-break-after:avoid}.bar{position:sticky;top:0;background:#f3f4f6;border-bottom:1px solid #d0d5dd;padding:10px;text-align:center;font:600 14px Arial}.bar button{font:600 14px Arial;padding:8px 18px;margin:0 4px;border-radius:8px;border:1px solid #8f0f14;background:#8f0f14;color:#fff;cursor:pointer}.bar button.g{background:#fff;color:#8f0f14}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save as PDF</button><button class="g" onclick="window.close()">Close</button></div>' + body + "</body></html>");
+    w.document.close();
+    var go2 = function () { try { w.focus(); w.print(); } catch (e) {} };
+    var im = w.document.images, left = im.length; if (!left) setTimeout(go2, 300); else Array.prototype.forEach.call(im, function (i) { if (i.complete) { if (!--left) setTimeout(go2, 300); } else i.onload = i.onerror = function () { if (!--left) setTimeout(go2, 300); }; });
+  })();
 }
 VIEWS.gcdailyDetail = function (m, r) {
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button> <button class="btn ghost" id="gc-edit">Edit</button> <button class="btn" id="gc-pr">Print / PDF</button>';
-  E("gc-back").onclick = function () { go("gcdaily"); }; E("gc-edit").onclick = function () { go("gcdaily", "form", r); }; E("gc-pr").onclick = function () { printDaily(r); };
+  E("gc-back").onclick = function () { go("gcdaily"); }; E("gc-edit").onclick = function () { go("gcdaily", "form", r); }; E("gc-pr").onclick = function () { printDaily(r); }; editsFor("gcdaily", r.id).then(function (l) { if (l.length && E("gc-body") && S.view === "detail") E("gc-body").insertAdjacentHTML("beforeend", '<div class="card" style="margin-top:14px">' + editsHtml(l) + '<p class="mut sm" style="margin:8px 0 0">Print / PDF includes these edits and the report as it was originally submitted.</p></div>'); });
   function tbl(title, data, cols) { data = rows(data); if (!data.length) return ""; return "<h3>" + esc(title) + '</h3><div class="scroll"><table class="t"><thead><tr>' + cols.map(function (c) { return "<th>" + esc(c[1]) + "</th>"; }).join("") + "</tr></thead><tbody>" + data.map(function (x) { return "<tr>" + cols.map(function (c) { return "<td>" + esc(x[c[0]]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>"; }
   var subs = rows(r.SubsOnSite), sp = rows(r.SelfPerform);
   var men = sum(subs, function (s) { return s.Headcount; }) + sp.length, hrs = sum(subs, function (s) { return s.Hours; }) + sum(sp, function (s) { return s.Hours; });
