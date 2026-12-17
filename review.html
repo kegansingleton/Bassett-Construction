@@ -186,12 +186,13 @@ async function openItem(id){
     if((c.text&&c.text.allowMultipleLines)||json||s.length>90) return '<label class="wide">'+lab+'<textarea rows="'+Math.min(10,Math.max(3,Math.ceil(s.length/110)))+'"'+name+(json?' class="code"':'')+'>'+esc(json?pretty(s):s)+'</textarea></label>';
     return '<label>'+lab+'<input'+name+' value="'+esc(s)+'"></label>'; };
   var orig=r.ReportHTML&&/</.test(r.ReportHTML);
-  var h='<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="back">&larr; Back to the list</button><b style="font-size:16px">'+esc(label(key))+' #'+esc(id)+'</b><span class="mut sm">'+esc([d.v?fd(d.v):"",j.v,w.v||r.__by].filter(Boolean).join(" · "))+' · submitted '+esc(fdt(r.__created))+(r.__by?" by "+esc(r.__by):"")+'</span></div></div>'+
+  var h='<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="back">&larr; Back to the list</button><button class="btn red" id="prt">&#128424; Print / PDF</button><b style="font-size:16px">'+esc(label(key))+' #'+esc(id)+'</b><span class="mut sm">'+esc([d.v?fd(d.v):"",j.v,w.v||r.__by].filter(Boolean).join(" · "))+' · submitted '+esc(fdt(r.__created))+(r.__by?" by "+esc(r.__by):"")+'</span></div></div>'+
     '<div class="card"><div class="frm" id="frm">'+edit.map(inp).join("")+'</div><p style="margin:12px 0 0"><button class="btn red" id="save">Save changes</button> <span class="mut sm" id="sm">Changes are saved with your name and the date and time.</span></p></div>'+
     '<div class="card hist"><b>Edit history</b>'+(hist.length?hist.map(function(l){ return '<div class="h"><div class="mut sm">'+esc(l.ChangedBy)+' · '+esc(fdt(l.ChangedAt))+'</div>'+changesHtml(l.Changes)+'</div>'; }).join(""):'<div class="mut sm">No edits yet — this is how it was submitted.</div>')+'</div>'+
     (orig?'<div class="card"><b>Copy as originally submitted</b> <span class="mut sm">(what was emailed; it does not change when you edit)</span><iframe class="orig" sandbox="" id="orig"></iframe></div>':'');
   E("rpOut").innerHTML=h; if(orig) E("orig").srcdoc=r.ReportHTML;
   E("back").onclick=function(){ listRows(); };
+  E("prt").onclick=function(){ printReport(key,r,cols,hist,d,j,w); };
   document.querySelectorAll("#frm [data-c]").forEach(function(el){ el.oninput=el.onchange=function(){ el.classList.toggle("changed",val(edit.find(function(c){return c.name===el.getAttribute("data-c");}),el)!==norm(r[el.getAttribute("data-c")])); }; });
   E("save").onclick=async function(){
     var ch=[], body={};
@@ -206,6 +207,24 @@ async function openItem(id){
   };
 }
 function localDate(v){ var s=String(v); if(/T00:00:00Z?$/.test(s)||!/T/.test(s)) return s.slice(0,10); var d=new Date(s); return isNaN(d)?s.slice(0,10):d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+/* clean print / PDF of one report in its own window (no portal menus, Home or Problem buttons).
+   Uses the formatted copy the form saved when there is one and nobody has edited the report since; otherwise the current values. */
+function printReport(key,r,cols,hist,d,j,w){
+  var title=label(key)+(j.v?" "+String(j.v).replace(/\.$/,""):"")+(d.v?" "+String(d.v).slice(0,10):"");
+  var body;
+  if(r.ReportHTML&&/</.test(r.ReportHTML)&&!hist.length){ body=r.ReportHTML; }
+  else {
+    var show=cols.filter(function(c){ return !c.hidden&&!SYSTEM.test(c.name)&&!/^(ReportHTML|Screenshot|Signature.*|Photo\d*|DraftJSON|Device|CloseSignature|SignatureFolder|ReportPDF|Title)$/.test(c.name)&&r[c.name]!=null&&r[c.name]!==""; });
+    var fmt=function(c,v){ if(c.boolean||v===true||v===false) return v?"Yes":"No"; if(c.dateTime) return fd(v); var s=String(v); if(/^\s*[\[{]/.test(s)){ try{ var o=JSON.parse(s); if(Array.isArray(o)&&o.length&&typeof o[0]==="object"){ var ks=Object.keys(o[0]).filter(function(k){return !/^(url|path|id)$/i.test(k);}); return '<table class="in"><tr>'+ks.map(function(k){return "<th>"+esc(k)+"</th>";}).join("")+"</tr>"+o.map(function(x){return "<tr>"+ks.map(function(k){return "<td>"+esc(x[k])+"</td>";}).join("")+"</tr>";}).join("")+"</table>"; } if(Array.isArray(o)) return esc(o.map(function(x){return typeof x==="object"?(x.name||JSON.stringify(x)):x;}).join(", ")); }catch(e){} } return esc(s).replace(/\n/g,"<br>"); };
+    body='<table class="kv">'+show.map(function(c){ return '<tr><th>'+esc(c.displayName||c.name)+'</th><td>'+fmt(c,r[c.name])+'</td></tr>'; }).join("")+'</table>'+(hist.length?'<p class="m">Edited in the portal '+hist.length+' time'+(hist.length===1?"":"s")+'; last by '+esc(hist[hist.length-1].ChangedBy)+' on '+esc(fdt(hist[hist.length-1].ChangedAt))+'.</p>':"");
+  }
+  var logo=new URL("/logo.png",location.href).href;
+  var html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{margin:.5in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1c2230;font-size:13px}.bar{position:sticky;top:0;background:#f3f4f6;border-bottom:1px solid #d0d5dd;padding:10px;text-align:center}.bar button{font:600 14px Arial;padding:8px 18px;margin:0 4px;border-radius:8px;border:1px solid #8f0f14;background:#8f0f14;color:#fff;cursor:pointer}.bar button.g{background:#fff;color:#8f0f14}.pg{padding:18px 6px}.hd{border-bottom:3px solid #d7191f;padding-bottom:8px;margin-bottom:12px}.hd img{height:46px}.hd h1{font-size:20px;margin:8px 0 2px}.m{color:#555;font-size:12px}table.kv{border-collapse:collapse;width:100%}table.kv th{text-align:left;vertical-align:top;width:30%;padding:6px 8px;border-bottom:1px solid #e5e7eb;color:#555;font-weight:600}table.kv td{padding:6px 8px;border-bottom:1px solid #e5e7eb}table.in{border-collapse:collapse;width:100%;font-size:12px}table.in th,table.in td{border:1px solid #d0d5dd;padding:3px 6px;text-align:left}tr,img{page-break-inside:avoid}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save as PDF</button><button class="g" onclick="window.close()">Close</button></div><div class="pg"><div class="hd"><img src="'+logo+'" alt=""><h1>'+esc(label(key))+'</h1><div class="m">'+esc([d.v?fd(d.v):"",j.v,w.v||r.__by].filter(Boolean).join(" · "))+' · submitted '+esc(fdt(r.__created))+'</div></div>'+body+'</div></body></html>';
+  var win=window.open("","_blank"); if(!win){ alert("Your browser blocked the print window. Allow pop-ups for the portal and try again."); return; }
+  win.document.open(); win.document.write(html); win.document.close();
+  var go=function(){ try{ win.focus(); win.print(); }catch(e){} }, im=win.document.images, left=im.length;
+  if(!left) setTimeout(go,300); else Array.prototype.forEach.call(im,function(i){ if(i.complete){ if(!--left) setTimeout(go,300); } else i.onload=i.onerror=function(){ if(!--left) setTimeout(go,300); }; });
+}
 function pretty(s){ try{ return JSON.stringify(JSON.parse(s),null,1); }catch(e){ return s; } }
 function norm(v){ if(v==null) return ""; if(typeof v==="boolean") return v?"true":"false"; var s=String(v); if(/^\d{4}-\d{2}-\d{2}T/.test(s)) return localDate(s); if(/^\s*[\[{]/.test(s)){ try{ return JSON.stringify(JSON.parse(s)); }catch(e){} } return s; }
 function val(c,el){ var v=el.value; if(c.dateTime) return v; if(c.boolean) return v; if(/^\s*[\[{]/.test(v)){ try{ return JSON.stringify(JSON.parse(v)); }catch(e){} } return v; }
