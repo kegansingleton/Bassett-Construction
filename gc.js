@@ -865,7 +865,20 @@ VIEWS.meetings = function (m) {
   listView(m, { bottom: '<h2 class="h2">Open action items</h2><div class="scroll"><table class="t stack"><thead><tr><th>Job</th><th>Item</th><th>Who</th><th>Due</th></tr></thead><tbody>' + open.map(function (o) { var late = days(o.a.Due, T0) > 0; return '<tr><td data-l="Job">' + esc(o.mt.JobNo) + '</td><td data-l="Item">' + esc(o.a.Item) + '</td><td data-l="Who">' + esc(o.a.Owner) + '</td><td data-l="Due" class="nw ' + (late ? "neg" : "") + '">' + fd(o.a.Due) + "</td></tr>"; }).join("") + "</tbody></table></div>" });
 };
 
-VIEWS.gcdaily = function (m) { listView(m); };
+VIEWS.gcdaily = function (m) {
+  listView(m);
+  E("gc-act").insertAdjacentHTML("afterbegin", '<button class="btn ghost" id="gd-prt">&#128424; Print reports</button> ');
+  E("gd-prt").onclick = function () {
+    var box = E("gd-prtbox"); if (box) { box.remove(); return; }
+    E("gc-body").insertAdjacentHTML("afterbegin", '<div class="card" id="gd-prtbox"><b>Print daily reports' + (S.job ? " for " + esc(S.job + " " + jobName(S.job)) : " (all jobs — pick a job at the top to print just one)") + '</b><div class="flt" style="margin-top:8px;flex-wrap:wrap;align-items:center"><label class="mut sm gdl">From <input type="date" id="gd-from" value="' + addDays(T0, -6) + '"></label><label class="mut sm gdl">To <input type="date" id="gd-to" value="' + T0 + '"></label><button class="btn" id="gd-go">Print / PDF</button><span class="mut sm" id="gd-msg"></span></div></div>');
+    E("gd-go").onclick = function () {
+      var f = E("gd-from").value, to = E("gd-to").value;
+      var list = scoped("gcdaily", S.data.gcdaily || []).filter(function (x) { var d = String(x.ReportDate || "").slice(0, 10); return (!f || d >= f) && (!to || d <= to); }).sort(function (a, b) { return (String(a.ReportDate) + a.JobNo).localeCompare(String(b.ReportDate) + b.JobNo); });
+      if (!list.length) { E("gd-msg").textContent = "No daily reports in those dates."; return; }
+      printDaily(list[0], list, "Daily Reports " + (S.job ? String(S.job).replace(/\.$/, "") + " " : "") + f + " to " + to);
+    };
+  };
+};
 /* email-ready copy of the daily report (inline styles only; the flow mails it from reports@ and saves a PDF) */
 function dailyEmailHtml(r) {
   var td = 'style="border:1px solid #ddd;padding:5px 8px;font-size:13px;vertical-align:top"', th = 'style="border:1px solid #ddd;padding:5px 8px;font-size:12px;background:#f3f4f6;text-align:left"';
@@ -891,13 +904,14 @@ function dailyEmailHtml(r) {
 
 /* clean print / PDF of one daily report: just the report in its own window (no portal menus, Home or Problem buttons).
    The window title becomes the PDF file name. */
-function printDaily(r) {
-  var name = "Daily Report " + String(r.JobNo || "").replace(/\.$/, "") + " " + String(r.ReportDate || "").slice(0, 10);
+function printDaily(r, list, name) {
+  list = list || [r];
+  name = name || ("Daily Report " + String(r.JobNo || "").replace(/\.$/, "") + " " + String(r.ReportDate || "").slice(0, 10));
   var w = window.open("", "_blank");
   if (!w) { try { window.print(); } catch (e) {} return; }
   var logo = new URL(GC.logo || "logo.png", location.href).href;
   w.document.open();
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(name) + '</title><style>@page{margin:0.5in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1c2230}table{page-break-inside:auto}tr,img{page-break-inside:avoid}h3{page-break-after:avoid}.bar{position:sticky;top:0;background:#f3f4f6;border-bottom:1px solid #d0d5dd;padding:10px;text-align:center;font:600 14px Arial}.bar button{font:600 14px Arial;padding:8px 18px;margin:0 4px;border-radius:8px;border:1px solid #8f0f14;background:#8f0f14;color:#fff;cursor:pointer}.bar button.g{background:#fff;color:#8f0f14}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save as PDF</button><button class="g" onclick="window.close()">Close</button></div><div style="padding:18px 6px 0"><img src="' + logo + '" alt="" style="height:48px;margin-bottom:10px">' + dailyEmailHtml(r) + '</div></body></html>');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(name) + '</title><style>@page{margin:0.5in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1c2230}table{page-break-inside:auto}tr,img{page-break-inside:avoid}h3{page-break-after:avoid}.bar{position:sticky;top:0;background:#f3f4f6;border-bottom:1px solid #d0d5dd;padding:10px;text-align:center;font:600 14px Arial}.bar button{font:600 14px Arial;padding:8px 18px;margin:0 4px;border-radius:8px;border:1px solid #8f0f14;background:#8f0f14;color:#fff;cursor:pointer}.bar button.g{background:#fff;color:#8f0f14}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">Print / Save as PDF</button><button class="g" onclick="window.close()">Close</button></div>' + list.map(function (x, i) { return '<div style="padding:18px 6px 0' + (i ? ';page-break-before:always' : '') + '"><img src="' + logo + '" alt="" style="height:48px;margin-bottom:10px">' + dailyEmailHtml(x) + '</div>'; }).join("") + '</body></html>');
   w.document.close();
   var go2 = function () { try { w.focus(); w.print(); } catch (e) {} };
   var im = w.document.images, left = im.length; if (!left) setTimeout(go2, 300); else Array.prototype.forEach.call(im, function (i) { if (i.complete) { if (!--left) setTimeout(go2, 300); } else i.onload = i.onerror = function () { if (!--left) setTimeout(go2, 300); }; });
