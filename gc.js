@@ -402,14 +402,16 @@ function listView(m, opts) {
   rs.sort(function (a, b) { var x = a[s], y = b[s]; var c = (typeof x === "number" || typeof y === "number") ? (+x || 0) - (+y || 0) : String(x || "").localeCompare(String(y || "")); return desc ? -c : c; });
   E("gc-act").innerHTML = addBtn(m);
   wireAdd(m);
+  var myDrafts = S.role === "sub" ? [] : listDrafts(m.key);
   var cols = m.cols.filter(function (c) { return !(c === "JobNo" && S.job); });
   var fl = flt.map(function (f) { var vals = Array.from(new Set(all.map(function (r) { return r[f]; }).filter(Boolean))).sort(); return '<select data-f="' + f + '"><option value="">' + esc(lbl(m, f)) + ": all</option>" + vals.map(function (v) { return "<option" + (S.filter[f] === v ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("") + "</select>"; }).join("");
-  E("gc-body").innerHTML = (opts.top || "") + '<div class="flt"><input id="gc-q" placeholder="Search" value="' + esc(S.q) + '">' + fl + '<span class="mut">' + rs.length + " of " + all.length + "</span></div>" +
+  E("gc-body").innerHTML = draftCards(m, myDrafts) + (opts.top || "") + '<div class="flt"><input id="gc-q" placeholder="Search" value="' + esc(S.q) + '">' + fl + '<span class="mut">' + rs.length + " of " + all.length + "</span></div>" +
     '<div class="scroll"><table class="t stack"><thead><tr>' + cols.map(function (c) { return "<th>" + esc(lbl(m, c)) + "</th>"; }).join("") + "</tr></thead><tbody>" +
     (rs.length ? rs.map(function (r) { return '<tr data-id="' + esc(r.id) + '">' + cols.map(function (c) { return '<td data-l="' + esc(lbl(m, c)) + '">' + show(m, c, r[c], r) + "</td>"; }).join("") + "</tr>"; }).join("") : '<tr><td colspan="' + cols.length + '" class="mut empty">Nothing here yet.</td></tr>') +
     "</tbody></table></div>" + (opts.bottom || "");
   E("gc-q").oninput = function () { S.q = this.value; var p = this.selectionStart; listView(m, opts); var q = E("gc-q"); q.focus(); q.setSelectionRange(p, p); };
   ROOT.querySelectorAll("[data-f]").forEach(function (sel) { sel.onchange = function () { S.filter[sel.getAttribute("data-f")] = sel.value; listView(m, opts); }; });
+  wireDraftCards(m, myDrafts, all);
   ROOT.querySelectorAll("tbody tr[data-id]").forEach(function (tr) { tr.onclick = function () { var r = all.find(function (x) { return String(x.id) === tr.getAttribute("data-id"); }); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "form", r); }; });
 }
 
@@ -431,9 +433,24 @@ function input(f, v, name, lock) {
   return '<input name="' + name + '" value="' + esc(v) + '"' + dis + ">";
 }
 function repRow(f, r, i) { return '<div class="rr" data-i="' + i + '">' + f.f.map(function (s) { return '<label><span>' + esc(s.l || s.n) + "</span>" + input(s, r[s.n], f.n + "." + i + "." + s.n) + "</label>"; }).join("") + '<button type="button" class="x" data-del="' + f.n + '" title="Remove">×</button></div>'; }
+/* ---------- drafts: auto-saved as you type, kept on the device and (through draft.js) in SharePoint for your account, so they open on any device; cleared on submit; 14 days max ---------- */
+function draftKey(mod, id) { return "gc_draft_" + mod + "_" + (id ? id : "new"); }
+function draftWhen(ts) { var d = new Date(ts), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1); var tm = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); return (d.toDateString() === n.toDateString() ? "today" : d.toDateString() === y.toDateString() ? "yesterday" : d.toLocaleDateString([], { month: "numeric", day: "numeric" })) + " at " + tm; }
+function readDraft(k) { try { var d = JSON.parse(localStorage.getItem(k) || "null"); if (d && d.r && d.ts && Date.now() - d.ts < 14 * 864e5) return d; } catch (e) {} return null; }
+function writeDraft(k, m, r) { var lab = m.title + (r.JobNo ? " \u00b7 " + r.JobNo : "") + (r.ReportDate ? " \u00b7 " + String(r.ReportDate).slice(0, 10) : ""); var u = navigator.userAgent, dev = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android phone" : /Windows/.test(u) ? "Windows computer" : /Mac/.test(u) ? "Mac" : "";
+  try { localStorage.setItem(k, JSON.stringify({ ts: Date.now(), label: lab, mod: m.key, id: r.id || null, device: dev, r: r })); } catch (e) {} }
+function dropDraft(k) { try { localStorage.removeItem(k); } catch (e) {} }
+function listDrafts(mod) { var out = []; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf("gc_draft_" + mod + "_") === 0) { var d = readDraft(k); if (d) out.push({ k: k, d: d }); } } } catch (e) {} return out.sort(function (a, b) { return b.d.ts - a.d.ts; }); }
+function draftCards(m, ds) { if (!ds.length) return ""; return '<div class="card drcard"><b>&#128221; Your draft' + (ds.length > 1 ? "s" : "") + " in progress</b>" + ds.map(function (x, i) { return '<div class="drrow"><span>' + esc(x.d.label || m.title) + (x.d.id ? " (edit)" : "") + ' <span class="mut sm">saved ' + esc(draftWhen(x.d.ts)) + (x.d.device ? " on your " + esc(x.d.device) : "") + '</span></span><span><button class="btn sm" data-drgo="' + i + '">Continue</button> <button class="btn ghost sm" data-drdel="' + i + '">Discard</button></span></div>'; }).join("") + "</div>"; }
+function wireDraftCards(m, ds, all) {
+  ROOT.querySelectorAll("[data-drgo]").forEach(function (b) { b.onclick = function () { var x = ds[+b.getAttribute("data-drgo")], rec = x.d.id ? (all || []).concat(S.data[m.key] || []).find(function (r) { return String(r.id) === String(x.d.id); }) : null; if (x.d.id && !rec) { alert("That report is no longer in the list (it may have been deleted)."); return; } S.draft = x.d.r; go(m.key, "form", rec || null); }; });
+  ROOT.querySelectorAll("[data-drdel]").forEach(function (b) { b.onclick = function () { if (!confirm("Discard this draft? It can't be recovered.")) return; dropDraft(ds[+b.getAttribute("data-drdel")].k); render(); }; });
+}
 function form(m, rec) {
-  var isNew = !rec, r = rec ? JSON.parse(JSON.stringify(rec)) : {};
-  if (isNew) { (m.fields || []).forEach(function (f) { if (f.def) r[f.n] = f.def; if (f.n === "JobNo") r.JobNo = S.job || myJob(); if (f.t === "D" && /Date$/.test(f.n)) r[f.n] = T0;  }); if (S.preset) { Object.assign(r, S.preset); S.preset = null; } autoFill(m, r); }
+  var isNew = !rec, r = rec ? JSON.parse(JSON.stringify(rec)) : {}, fromDraft = S.draft; S.draft = null;
+  var DKEY = draftKey(m.key, rec && rec.id);
+  if (fromDraft) { r = JSON.parse(JSON.stringify(fromDraft)); if (rec && rec.id) r.id = rec.id; }
+  else if (isNew) { (m.fields || []).forEach(function (f) { if (f.def) r[f.n] = f.def; if (f.n === "JobNo") r.JobNo = S.job || myJob(); if (f.t === "D" && /Date$/.test(f.n)) r[f.n] = T0;  }); if (S.preset) { Object.assign(r, S.preset); S.preset = null; } autoFill(m, r); }
   var subEdit = S.role === "sub"; S.formJob = r.JobNo || S.job || "";
   E("gc-act").innerHTML = '<button class="btn ghost" id="gc-back">← Back</button>';
   E("gc-back").onclick = function () { go(m.key); };
@@ -444,8 +461,10 @@ function form(m, rec) {
     if (f.t === "R") return '<fieldset class="rep" data-rep="' + f.n + '"><legend>' + esc(f.l || f.n) + '</legend><div class="rrs">' + rows(v).map(function (x, i) { return repRow(f, x, i); }).join("") + '</div><button type="button" class="btn ghost sm" data-addrow="' + f.n + '">+ Add row</button></fieldset>';
     if (f.t === "P") return '<div class="fp"><span>' + esc(f.l || f.n) + '</span><div class="ph" data-ph="' + f.n + '">' + rows(v).map(function (p) { return '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + (/^data:image|\.(jpe?g|png|webp)$/i.test(p.url) ? '<img src="' + esc(p.url) + '" alt="">' : esc(p.name)) + "</a>"; }).join("") + '</div><input type="file" accept="image/*" multiple data-up="' + f.n + '"></div>';
     return '<label class="' + (f.t === "M" ? "wide" : "") + '"><span>' + esc(f.l || f.n) + (f.req ? " *" : "") + "</span>" + input(f, v, f.n, lock) + "</label>";
-  }).join("") + '<div class="fa"><button class="btn" type="submit">' + (isNew ? "Save" : "Save changes") + '</button><span id="gc-msg" class="mut"></span></div></form>';
-  E("gc-body").innerHTML = html;
+  }).join("") + '<div class="fa"><button class="btn" type="submit">' + (isNew ? "Submit" : "Save changes") + '</button> <button class="btn ghost" type="button" id="gc-drsave">Save draft &amp; finish later</button><span id="gc-msg" class="mut"></span><span id="gc-drmsg" class="mut sm" style="margin-left:8px"></span></div></form>';
+  var dOld = fromDraft ? null : readDraft(DKEY);
+  E("gc-body").innerHTML = (dOld ? '<div class="card drcard" id="gc-drask"><b>&#128221; You have a draft of this ' + (isNew ? "form" : "edit") + '</b> <span class="mut sm">saved ' + esc(draftWhen(dOld.ts)) + (dOld.device ? " on your " + esc(dOld.device) : "") + '</span><div style="margin-top:8px"><button class="btn sm" type="button" id="gc-drgo">Continue draft</button> <button class="btn ghost sm" type="button" id="gc-drno">Start over</button></div></div>' : "") + html;
+  if (dOld) { E("gc-drgo").onclick = function () { S.draft = dOld.r; form(m, rec); }; E("gc-drno").onclick = function () { if (!confirm("Delete the saved draft and start over?")) return; dropDraft(DKEY); E("gc-drask").remove(); }; }
   var F = E("gc-form");
   addMics(F);
   if (r._auto) { E("gc-msg").textContent = r._auto; delete r._auto; }
@@ -456,11 +475,18 @@ function form(m, rec) {
       var el = F.elements[f.n]; if (el && !el.disabled) r[f.n] = el.value;
     });
   }
+  var drT = null, drDirty = !!fromDraft;
+  function saveDraft(now) { clearTimeout(drT); var go2 = function () { collect(); if (!drDirty) return; writeDraft(DKEY, m, r); var el = E("gc-drmsg"); if (el) el.textContent = "Draft saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " \u2014 open it on any device"; }; if (now) go2(); else drT = setTimeout(go2, 900); }
+  F.addEventListener("input", function () { drDirty = true; saveDraft(); }); F.addEventListener("change", function () { drDirty = true; saveDraft(); });
+  F.addEventListener("click", function (e) { if (e.target.closest("[data-addrow],[data-del]")) { drDirty = true; setTimeout(saveDraft, 50); } });
+  document.addEventListener("visibilitychange", function onHide() { if (!E("gc-form") || E("gc-form") !== F) { document.removeEventListener("visibilitychange", onHide); return; } if (document.visibilityState === "hidden" && drDirty) saveDraft(true); });
+  E("gc-drsave").onclick = function () { drDirty = true; saveDraft(true); go(m.key); };
+  if (fromDraft) { E("gc-drmsg").textContent = "Draft restored."; saveDraft(true); }
   F.querySelectorAll("[data-addrow]").forEach(function (b) { b.onclick = function () { var f = fieldOf(m, b.getAttribute("data-addrow")), box = b.previousElementSibling; box.insertAdjacentHTML("beforeend", repRow(f, {}, box.children.length)); addMics(box.lastElementChild); }; });
   if (m.key !== "gcdaily" && F.elements.JobNo && (m.fields || []).some(function (f) { return f.t === "sub" || (f.f || []).some(function (s) { return s.t === "sub"; }); })) F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value; form(m, Object.assign({}, rec || {}, r, rec && rec.id ? {} : { id: undefined })); };
   if (m.key === "gcdaily") F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value; autoFill(m, r, true); form(m, rec && rec.id ? Object.assign({}, rec, r) : null); };
   F.onclick = function (e) { var d = e.target.getAttribute && e.target.getAttribute("data-del"); if (d) e.target.parentNode.remove(); };
-  F.querySelectorAll("[data-up]").forEach(function (inp) { inp.onchange = async function () { var n = inp.getAttribute("data-up"); E("gc-msg").textContent = "Uploading…"; try { for (var i = 0; i < inp.files.length; i++) { var p = await store.upload(m.key, inp.files[i]); r[n] = rows(r[n]).concat([p]); F.querySelector('[data-ph="' + n + '"]').insertAdjacentHTML("beforeend", '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt=""></a>'); } E("gc-msg").textContent = "Photo added. Save to keep it."; } catch (er) { E("gc-msg").textContent = "Upload failed: " + er.message; } }; });
+  F.querySelectorAll("[data-up]").forEach(function (inp) { inp.onchange = async function () { var n = inp.getAttribute("data-up"); E("gc-msg").textContent = "Uploading…"; try { for (var i = 0; i < inp.files.length; i++) { var p = await store.upload(m.key, inp.files[i]); r[n] = rows(r[n]).concat([p]); drDirty = true; saveDraft(); F.querySelector('[data-ph="' + n + '"]').insertAdjacentHTML("beforeend", '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt=""></a>'); } E("gc-msg").textContent = "Photo added. Save to keep it."; } catch (er) { E("gc-msg").textContent = "Upload failed: " + er.message; } }; });
   F.onsubmit = async function (e) {
     e.preventDefault(); collect();
     var miss = (m.fields || []).filter(function (f) { return f.req && !r[f.n]; });
@@ -469,8 +495,8 @@ function form(m, rec) {
     E("gc-msg").textContent = "Saving…";
     var edits = isNew ? [] : fieldChanges(m, rec, r);
     if (m.key === "gcdaily") { r.SubmittedByEmail = r.SubmittedByEmail || S.me.email || ""; r.ReportHTML = isNew ? dailyEmailHtml(r) : (rec.ReportHTML || dailyEmailHtml(rec)); }
-    if (!isNew && !edits.length && m.key === "gcdaily") { go(m.key, "detail", rec); return; }
-    try { var saved = await store.save(m.key, r); if (edits.length) await logEdit(m, saved, edits); if (m.onSave) await m.onSave(saved, rec); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "list", VIEWS[m.custom + "Detail"] ? saved : null); }
+    if (!isNew && !edits.length && m.key === "gcdaily") { clearTimeout(drT); dropDraft(DKEY); go(m.key, "detail", rec); return; }
+    try { var saved = await store.save(m.key, r); clearTimeout(drT); dropDraft(DKEY); if (edits.length) await logEdit(m, saved, edits); if (m.onSave) await m.onSave(saved, rec); go(m.key, VIEWS[m.custom + "Detail"] ? "detail" : "list", VIEWS[m.custom + "Detail"] ? saved : null); }
     catch (er) { E("gc-msg").innerHTML = '<span class="err">Not saved: ' + esc(er.message) + "</span>"; }
   };
 }
@@ -1378,6 +1404,7 @@ GC.listNames = function () { var o = {}; Object.keys(M).forEach(function (k) { i
 var DEMO_ME = { owner: { name: "Ross Bassett", email: "rosss@bassettconstruction.net" }, admin: { name: "Kathy Kochanowski" }, pm: { name: "Rhet French" }, super: { name: "Gerald Pfirsch" }, sub: { name: "Beth Adair", company: "Rocky Mtn Doors & Hardware" } };
 async function realSignIn() {
   MSAL = new msal.PublicClientApplication({ auth: { clientId: APP.clientId, authority: "https://login.microsoftonline.com/" + APP.tenantId, redirectUri: location.origin + location.pathname }, cache: { cacheLocation: "localStorage" } });
+  window.msalInstance = MSAL; /* draft.js keeps a SharePoint copy of each draft so it opens on any device */
   try { await MSAL.handleRedirectPromise(); } catch (e) {}
   var acct = MSAL.getAllAccounts()[0];
   if (!acct) {
@@ -1407,6 +1434,7 @@ GC.mount = async function (el, o) {
   var h = (o.hash && location.hash.slice(1)) || "", hq = h.split("?");
   S.mod = o.start || hq[0] || "dashboard"; S.view = "list"; S.rec = null;
   if (hq[1]) { var mj = /(?:^|&)job=([^&]*)/.exec(hq[1]); if (mj) S.job = decodeURIComponent(mj[1]); } S.role = o.role || "owner";
+  try { var va = sessionStorage.getItem("vmd_auto") || ""; var mv = /^gc_draft_([a-z]+)_/.exec(va); if (mv && M[mv[1]]) { S.mod = mv[1]; sessionStorage.removeItem("vmd_auto"); } } catch (e) {}
   if (S.demo) { S.me = DEMO_ME[S.role]; return boot(); }
   ROOT.innerHTML = '<p class="mut" style="padding:24px">Signing in…</p>';
   try { if (await realSignIn()) boot(); } catch (e) { ROOT.innerHTML = '<p class="err" style="padding:24px">' + esc(e.message) + "</p>"; }
