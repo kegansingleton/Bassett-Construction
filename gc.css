@@ -189,3 +189,5 @@
 .gc .coiview{font-size:13px;font-weight:600;white-space:nowrap;margin-left:4px}
 @media(max-width:600px){.gc .sbt.stack td{display:block;text-align:left;padding:4px 12px}.gc .sbt.stack td::before{display:block;margin-bottom:3px}.gc .sbt td:first-child{min-width:0}.gc .sbt .acts{margin-top:8px}}
 .gc .card label.gdl{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0}.gc .card label.gdl input{width:auto;height:auto;padding:7px 9px}
+.gc .drcard{border:2px solid #f5c26b;background:#fffaf0}.gc .drrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #f1e2c2}.gc .drrow:first-of-type{border-top:0}
+#vmdBar{display:none!important}
