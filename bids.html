@@ -112,7 +112,7 @@ td.notes{white-space:normal;min-width:180px;max-width:340px;color:var(--ink2)}
 
 <div id="gate" class="gate">
   <h2>Bid Tracking</h2>
-  <p class="muted" id="gateMsg">Owners only. Sign in with your Vision account.</p>
+  <p class="muted" id="gateMsg">Owners only. Sign in with your Bassett account.</p>
   <button id="signin">Sign in with Microsoft</button>
 </div>
 <div id="denied" class="gate" style="display:none"></div>
@@ -317,7 +317,7 @@ function csv(){
   var rows=ROWS.filter(function(r){return match(r);}), h=["Bid ID","Project Name","GC or Client","Bid Date","Year","Estimator","Type","Bid Amount","Status","Award Amount","Notes"];
   var q=function(v){ v=v==null?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
   var s=[h.join(",")].concat(rows.map(function(r){ return [r.bidId,r.name,r.gc,r.date,r.year,r.est,r.scope,r.bid,r.st,r.award,r.notes].map(q).join(","); })).join("\r\n");
-  var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([s],{type:"text/csv"})); a.download="Vision bids.csv"; a.click();
+  var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([s],{type:"text/csv"})); a.download="Bassett bids.csv"; a.click();
 }
 
 /* ===== wiring ===== */

@@ -14,7 +14,7 @@
   function days(a,b){ var p=function(s){ var x=s.split("-"); return new Date(+x[0],+x[1]-1,+x[2]); }; return Math.round((p(b)-p(a))/864e5); }
   function n(v){ var x=parseFloat(v); return isNaN(x)?0:x; }
   function yes(v){ if(v&&typeof v==="object"&&"Value" in v) v=v.Value; return v===true||v==="Yes"||v==="yes"||v==="true"||v===1; }
-  function vkey(v){ return String(v||"").toUpperCase().replace(/^\s*(UNIT|TRUCK|VEHICLE|VEH|VISION|NO\.?)\s*#?\s*/,"").replace(/[^A-Z0-9]/g,""); }
+  function vkey(v){ return String(v||"").toUpperCase().replace(/^\s*(UNIT|TRUCK|VEHICLE|VEH|BASSETT|BCC|NO\.?)\s*#?\s*/,"").replace(/[^A-Z0-9]/g,""); }
   var MAKES={FORD:"Ford",CHEVY:"Chevrolet",CHEVROLET:"Chevrolet",GMC:"GMC",RAM:"Ram",DODGE:"Ram",TOYOTA:"Toyota",NISSAN:"Nissan",JEEP:"Jeep",HONDA:"Honda",ISUZU:"Isuzu",FREIGHTLINER:"Freightliner",INTERNATIONAL:"International",HINO:"Hino",MERCEDES:"Mercedes-Benz",SPRINTER:"Mercedes-Benz"};
   function niceMake(m){ var k=String(m||"").trim().toUpperCase().split(/[\s-]/)[0]; return MAKES[k]||(m?String(m).trim().replace(/\b\w/g,function(c){return c.toUpperCase();}):""); }
   function niceModel(m){ var s=String(m||"").trim(); if(!s) return "";

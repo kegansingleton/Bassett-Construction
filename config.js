@@ -27,7 +27,7 @@ window.APP = {
   pms: [],
   svc: [],
 
-  /* Portal menu: Vision-built tools that ship with Bassett */
+  /* Portal menu: standard field and office tools */
   tools: ["timecard", "mysubs", "curjobs", "jobsetup", "tcadmin", "phasecodes", "actions", "mytasks",
           "lookahead", "lareview", "toolbox", "incident", "closecall", "training", "certs", "fuel", "fleetfuel",
           "rentals", "transmittal", "files", "sds", "sop", "writeup", "bids", "absence"],
@@ -91,7 +91,7 @@ window.APP = {
 APP.emailRe = new RegExp("@" + APP.emailDomain.replace(/\./g, "\\.") + "$", "i");
 APP.list = function (k) { return encodeURIComponent(APP.lists[k] || k); };
 /* ===== Account handling for staff pages =====
-   People are often signed in to Microsoft with another company's account (e.g. Vision) in the same browser.
+   People are often signed in to Microsoft with another company's account in the same browser.
    On staff pages the portal only ever uses an @bassettconstruction.net account:
    - other accounts are ignored (never picked automatically),
    - sign-in asks which account to use, or goes straight to the last Bassett account used here,

@@ -125,7 +125,7 @@ table.o3 tr[data-id]{cursor:pointer}table.o3 tr[data-id]:hover td{background:#ff
     <div class="card">
       <h2>3. Who was involved</h2>
       <label>Person involved <span class="rq" id="pReq">*</span></label><select id="pPick"><option value="">Loading…</option></select>
-      <div id="pOtherWrap" style="display:none"><label>Name (not a Vision employee) — company</label><input type="text" id="pOther" placeholder="e.g. John Smith — ABC Electric"></div>
+      <div id="pOtherWrap" style="display:none"><label>Name (not a Bassett employee) — company</label><input type="text" id="pOther" placeholder="e.g. John Smith — ABC Electric"></div>
       <label>Their job title</label><input type="text" id="pTitle" placeholder="e.g. Journeyman pipefitter">
       <label>Reported by</label><input type="text" id="iBy" list="emplist"><datalist id="emplist"></datalist>
     </div>
@@ -289,7 +289,7 @@ async function start(a){
     if(VM_SUPER.indexOf(loginEmail)>-1) IS_ADMIN=true;
     names=names.filter(function(n,i){return names.indexOf(n)===i;}).sort(function(x,y){return x.localeCompare(y);}); EMPS=names;
     E("emplist").innerHTML=names.map(function(n){return '<option value="'+esc(n)+'">';}).join("");
-    E("pPick").innerHTML='<option value="">— Pick the person —</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join("")+'<option value="__other">Not a Vision employee (type name)</option>';
+    E("pPick").innerHTML='<option value="">— Pick the person —</option>'+names.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join("")+'<option value="__other">Not a Bassett employee (type name)</option>';
     if(!E("iBy").value) E("iBy").value=MY_NAME||a.name||"";
     if(IS_ADMIN){ E("tabList").innerHTML="&#128203; All reports"; E("tabOsha").style.display=""; E("tiles").style.display=""; }
     var tasks=await pullAll(JOBTASKS,"JobNo,JobName,Active"), seen={}, jobs=[];
@@ -374,7 +374,7 @@ function buildReport(x){ var H=[];
   var col=isInj(x.IncidentType)?"#b91c1c":"#8f0f14";
   H.push('<h2 style="color:'+col+';margin:0 0 6px">'+esc(x.IncidentType)+' Report — '+esc(x.JobName||x.JobNo)+'</h2>');
   H.push('<table style="border-collapse:collapse;font-size:14px">'+row("Date",nice(x.date)+(x.IncidentTime?" "+x.IncidentTime:""))+row("Job",[x.JobNo,x.JobName].filter(Boolean).join(" — "))+row("Location",x.Location)+
-    row("Person involved",x.EmployeeName+(x.NonEmployee?" (not a Vision employee)":""))+row("Job title",x.JobTitle)+row("Reported by",x.ReportedBy)+row("Supervisor notified",x.SupervisorNotified)+'</table>');
+    row("Person involved",x.EmployeeName+(x.NonEmployee?" (not a Bassett employee)":""))+row("Job title",x.JobTitle)+row("Reported by",x.ReportedBy)+row("Supervisor notified",x.SupervisorNotified)+'</table>');
   var sec=function(t,b){ if(!b) return; H.push('<h3 style="color:#8f0f14;margin:14px 0 4px;font-size:15px">'+esc(t)+'</h3><div style="white-space:pre-wrap">'+esc(b)+'</div>'); };
   sec("What happened",x.Description); sec("What they were doing",x.Activity);
   if(isInj(x.IncidentType)) H.push('<h3 style="color:#8f0f14;margin:14px 0 4px;font-size:15px">Injury / illness</h3><table style="border-collapse:collapse;font-size:14px">'+row("Body part",x.BodyPart)+row("Nature",x.InjuryNature)+row("Treatment",x.Treatment)+row("Returned to work same day",x.ReturnedToWork||"Not answered")+'</table>');

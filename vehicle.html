@@ -227,7 +227,7 @@ async function loadFleet(){ try{ var t=await getToken(); var j=await fetch(SITEU
 function fillVehList(){ var seen={}, l=lsGet(VEHS_KEY,[]).map(function(x){return x.v;}).concat(FLEET.map(function(x){return x.v;})).concat(HIST.map(function(h){return h.v;}));
   E("vehlist").innerHTML=l.filter(function(v){ var k=vkey(v); if(!k||seen[k]) return false; seen[k]=1; return true; }).map(function(v){ var f=FLEET.filter(function(x){return vkey(x.v)===vkey(v);})[0]; return '<option value="'+esc(v)+'">'+(f&&f.plate?esc(f.plate):"")+'</option>';}).join(""); }
 var HIST=[], HIST_OK=false;  /* every fill-up in SharePoint: {v,miles,gal,date,oil,mpg,ppg} */
-function vkey(v){ return String(v||"").toUpperCase().replace(/^\s*(UNIT|TRUCK|VEHICLE|VEH|VISION|NO\.?)\s*#?\s*/,"").replace(/[^A-Z0-9]/g,""); }
+function vkey(v){ return String(v||"").toUpperCase().replace(/^\s*(UNIT|TRUCK|VEHICLE|VEH|BASSETT|BCC|NO\.?)\s*#?\s*/,"").replace(/[^A-Z0-9]/g,""); }
 function histFor(v){ var fu=fleetFor(v); if(fu) v=fu.v; var k=vkey(v); return HIST.filter(function(h){return vkey(h.v)===k&&h.miles>0;}).sort(function(a,b){return b.miles-a.miles;}); }
 function lastFor(v){ var H=histFor(v); if(H.length) return H[0]; var l=lsGet(VEHS_KEY,[]), k=vkey(v); for(var i=0;i<l.length;i++) if(vkey(l[i].v)===k) return l[i]; return null; }
 async function loadHist(){ if(!LIST_ID) return; try{ var t=await getToken(), url=GRAPH+LIST_ID+"/items?$expand=fields($select=Vehicle,Mileage,Gallons,FillDate,OilDueMiles,MPG,PricePerGallon)&$top=999", out=[];
