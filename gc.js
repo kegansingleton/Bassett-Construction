@@ -466,6 +466,7 @@ function form(m, rec) {
   E("gc-body").innerHTML = (dOld ? '<div class="card drcard" id="gc-drask"><b>&#128221; You have a draft of this ' + (isNew ? "form" : "edit") + '</b> <span class="mut sm">saved ' + esc(draftWhen(dOld.ts)) + (dOld.device ? " on your " + esc(dOld.device) : "") + '</span><div style="margin-top:8px"><button class="btn sm" type="button" id="gc-drgo">Continue draft</button> <button class="btn ghost sm" type="button" id="gc-drno">Start over</button></div></div>' : "") + html;
   if (dOld) { E("gc-drgo").onclick = function () { S.draft = dOld.r; form(m, rec); }; E("gc-drno").onclick = function () { if (!confirm("Delete the saved draft and start over?")) return; dropDraft(DKEY); E("gc-drask").remove(); }; }
   var F = E("gc-form");
+  if (isNew && !subEdit && window.Talk) window.Talk.gc(m, F);   /* talk.js: "Talk to fill out" */
   addMics(F);
   if (r._auto) { E("gc-msg").textContent = r._auto; delete r._auto; }
   function collect() {
@@ -484,7 +485,11 @@ function form(m, rec) {
   if (fromDraft) { E("gc-drmsg").textContent = "Draft restored."; saveDraft(true); }
   F.querySelectorAll("[data-addrow]").forEach(function (b) { b.onclick = function () { var f = fieldOf(m, b.getAttribute("data-addrow")), box = b.previousElementSibling; box.insertAdjacentHTML("beforeend", repRow(f, {}, box.children.length)); addMics(box.lastElementChild); }; });
   if (m.key !== "gcdaily" && F.elements.JobNo && (m.fields || []).some(function (f) { return f.t === "sub" || (f.f || []).some(function (s) { return s.t === "sub"; }); })) F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value; form(m, Object.assign({}, rec || {}, r, rec && rec.id ? {} : { id: undefined })); };
-  if (m.key === "gcdaily") F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value; autoFill(m, r, true); form(m, rec && rec.id ? Object.assign({}, rec, r) : null); };
+  if (m.key === "gcdaily") F.elements.JobNo.onchange = function () { collect(); r.JobNo = this.value;
+    if (rec && rec.id) { autoFill(m, r, true); return form(m, Object.assign({}, rec, r)); }
+    /* new report: keep the job just picked and anything typed; subs, crew and weather refill for that job */
+    S.preset = {}; ["JobNo", "ReportDate", "WeatherImpact", "ToolboxTopic", "Incidents", "WorkSummary", "Photos", "Notes"].forEach(function (n) { if (r[n] && r[n].length) S.preset[n] = r[n]; });
+    form(m, null); };
   F.onclick = function (e) { var d = e.target.getAttribute && e.target.getAttribute("data-del"); if (d) e.target.parentNode.remove(); };
   F.querySelectorAll("[data-up]").forEach(function (inp) { inp.onchange = async function () { var n = inp.getAttribute("data-up"); E("gc-msg").textContent = "Uploading…"; try { for (var i = 0; i < inp.files.length; i++) { var p = await store.upload(m.key, inp.files[i]); r[n] = rows(r[n]).concat([p]); drDirty = true; saveDraft(); F.querySelector('[data-ph="' + n + '"]').insertAdjacentHTML("beforeend", '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><img src="' + esc(p.url) + '" alt=""></a>'); } E("gc-msg").textContent = "Photo added. Save to keep it."; } catch (er) { E("gc-msg").textContent = "Upload failed: " + er.message; } }; });
   F.onsubmit = async function (e) {

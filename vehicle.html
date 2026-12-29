@@ -378,6 +378,7 @@ E("newBtn").onclick=function(){ location.reload(); };
 (function(){ var n=0; var t=setInterval(function(){ n++; if(E("app").style.display!=="none"&&window.VMDraft){ clearInterval(t);
   VMDraft.form({key:"vm_vehicle_draft_v1",root:"#app",label:function(){ return E("vehicle").value||E("fdate").value; }}); setTimeout(function(){ calc(); vehHint(); },400); } if(n>60) clearInterval(t); },300); })();
 </script>
+<script src="/talk.js" defer></script>
 <script src="/feedback.js" defer></script>
 </body>
 </html>
